@@ -1,4 +1,16 @@
 featured:
+  - name: Affice Draw
+    description: Handwrite a notebook or draft a Markdown post on iPad, iPhone, or Mac.
+    tech: SwiftUI, PencilKit
+    features:
+      - Organize handwritten and typed notes in folders.
+      - Export editable notes or publish a Markdown draft to your own GitHub blog.
+    links:
+      - title: Technical support
+        url: /projects/affice-draw/support/
+      - title: Privacy policy
+        url: /projects/affice-draw/privacy/
+
   - name: AI-Powered Code Assistant
     description: A sophisticated code analysis tool that leverages machine learning to provide intelligent suggestions and automated refactoring capabilities. Built with Python and TensorFlow.
     tech: Python, TensorFlow, Flask, React

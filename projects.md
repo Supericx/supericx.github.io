@@ -15,13 +15,16 @@ title: Projects
             <h4>{{ project.name }}</h4>
             <p>{{ project.description }}</p>
             <p><strong>Tech Stack:</strong> {{ project.tech }}</p>
-            <p><strong>Status:</strong> {{ project.status }}</p>
+            {% if project.status %}<p><strong>Status:</strong> {{ project.status }}</p>{% endif %}
             <p><strong>Key Features:</strong></p>
             <ul>
                 {%- for feature in project.features -%}
                 <li>{{ feature }}</li>
                 {%- endfor -%}
             </ul>
+            {% if project.links %}
+            <p>{% for link in project.links %}<a href="{{ link.url | relative_url }}">{{ link.title }}</a>{% unless forloop.last %} · {% endunless %}{% endfor %}</p>
+            {% endif %}
         </div>
         {%- endfor -%}
     </section>

@@ -1,0 +1,11 @@
+---
+layout: default
+---
+{% include header.html %}
+<article class="post">
+    <a class="back-link" href="{{ '/projects/' | relative_url }}">← Projects</a>
+    <h2 class="about__title">{{ page.title | escape }}</h2>
+    <div class="post__content">
+        {{ content }}
+    </div>
+</article>
