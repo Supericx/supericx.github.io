@@ -47,10 +47,17 @@
 <body>
     <a href="#main-content" class="skip-link">Skip to main content</a>
 
-    <main id="main-content" class="wrapper">
-        {{ content }}
-    </main>
+    <div class="wrapper">
+        {% include header.html %}
 
+        <main id="main-content">
+            {{ content }}
+        </main>
+
+        <footer class="footer">
+            <p>© {{ site.time | date: '%Y' }} {{ site.name }}</p>
+        </footer>
+    </div>
 </body>
 
 </html>

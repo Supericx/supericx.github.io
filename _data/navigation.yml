@@ -1,8 +1,8 @@
-- title: home
-  url: /
+- title: projects
+  url: /projects/
 
 - title: about
-  url: /me
+  url: /me/
 
 - title: contact
   url: mailto:supericzl@gmail.com

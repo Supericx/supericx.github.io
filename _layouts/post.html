@@ -1,13 +1,24 @@
 ---
 layout: default
 ---
-{%- include header.html -%}
+<article>
+    <header class="post__header">
+        <h1 class="page-title">{{ page.title }}</h1>
+        <time class="post__date" datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%B %-d, %Y' }}</time>
+    </header>
 
-<article class="post">
-    {%- include back-link.html -%}
-    <h1 class="page-title post__title">{{ page.title }}</h1>
-    <p class="post__date">{{ page.date | date: '%B %-d, %Y' }}</p>
-    <div class="post__content">
+    <div class="prose">
         {{ content }}
     </div>
+
+    {%- if page.previous or page.next %}
+    <nav class="post-nav" aria-label="More posts">
+        {%- if page.previous %}
+        <a class="post-nav__prev" href="{{ page.previous.url }}">← {{ page.previous.title }}</a>
+        {%- endif %}
+        {%- if page.next %}
+        <a class="post-nav__next" href="{{ page.next.url }}">{{ page.next.title }} →</a>
+        {%- endif %}
+    </nav>
+    {%- endif %}
 </article>

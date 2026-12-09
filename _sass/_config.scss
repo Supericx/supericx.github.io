@@ -1,19 +1,19 @@
-// COLORS
-$color-fg: #272727;
-$color-bg: #FFFFFF;
-$color-grey: #EEEEEE;
-$color-link: #1A0DAB;
-$color-code: #00FF00;
-
-// FONT
-$font-family: 'Inconsolata', 'Monaco', 'Consolas', 'Courier New', monospace;
+// FONTS
+// Monospace for the site chrome (name, nav, titles, dates, code); serif for long-form reading.
+$font-mono: 'Inconsolata', ui-monospace, 'SF Mono', Menlo, Consolas, 'PingFang SC', 'Noto Sans CJK SC', monospace;
+$font-serif: Charter, 'Bitstream Charter', 'Iowan Old Style', Georgia, 'Songti SC', 'Noto Serif CJK SC', serif;
 
 // TYPOGRAPHY SCALE
 $font-base: 1rem;
 $font-scale: 1.25;
+$font-prose: 1.125rem;
 $line-height-base: 1.6;
 $line-height-heading: 1.3;
-$line-height-tight: 1.4;
+$line-height-tight: 1.45;
+$line-height-prose: 1.7;
+
+// LAYOUT
+$measure: 40rem;
 
 // SPACING SCALE (based on 0.25rem = 4px)
 $space-xs: 0.25rem;   // 4px
@@ -26,4 +26,3 @@ $space-3xl: 4rem;     // 64px
 
 // BREAKPOINTS
 $bp-mobile: 600px;
-$bp-tablet: 900px;
