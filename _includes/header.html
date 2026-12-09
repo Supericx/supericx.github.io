@@ -1,5 +1,10 @@
+{%- if page.url == "/" -%}
+    {%- assign title_tag = "h1" -%}
+{%- else -%}
+    {%- assign title_tag = "p" -%}
+{%- endif -%}
 <header class="header">
-    <h1>{{ site.name }}</h1>
+    <{{ title_tag }} class="header__title">{{ site.name }}</{{ title_tag }}>
     <nav aria-label="Main navigation">
         <ul>
             {%- for item in site.data.navigation -%}

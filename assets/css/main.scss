@@ -4,10 +4,6 @@
 @import "reset";
 @import "config";
 
-// NOTE: For production, consider using Autoprefixer via PostCSS
-// to automatically add vendor prefixes. Current browser support
-// for flexbox is excellent (97%+), so manual prefixes are minimal.
-
 // ===================
 // BASE STYLES
 // ===================
@@ -65,8 +61,13 @@ ul {
     margin-bottom: $space-md;
     font-size: 0.9em;
 }
-.back-link:hover {
-    text-decoration: underline;
+
+.page-title {
+    font-size: calc(#{$font-base} * #{$font-scale} * #{$font-scale});
+    font-weight: 700;
+    margin-top: $space-lg;
+    margin-bottom: $space-sm;
+    letter-spacing: -0.01em;
 }
 
 // ===================
@@ -91,8 +92,10 @@ ul {
 .header {
     padding-bottom: $space-2xl;
 }
-.header h1 {
+.header__title {
     font-size: calc(#{$font-base} * #{$font-scale} * #{$font-scale});
+    line-height: $line-height-heading;
+    letter-spacing: -0.02em;
     margin-bottom: 0;
 }
 .header ul {
@@ -104,14 +107,8 @@ ul {
 
 @media screen and (min-width: $bp-mobile) {
     .header {
-        display: -webkit-box;
-        display: -ms-flexbox;
         display: flex;
-        -webkit-box-pack: justify;
-        -ms-flex-pack: justify;
         justify-content: space-between;
-        -webkit-box-align: baseline;
-        -ms-flex-align: baseline;
         align-items: baseline;
     }
     .header li {
@@ -157,12 +154,7 @@ ul {
     padding-bottom: $space-lg;
 }
 .post__title {
-    font-size: calc(#{$font-base} * #{$font-scale} * #{$font-scale});
-    font-weight: 700;
     text-decoration: underline;
-    margin-top: $space-lg;
-    margin-bottom: $space-sm;
-    letter-spacing: -0.01em;
 }
 .post__date {
     font-style: italic;
@@ -181,9 +173,6 @@ ul {
 }
 .post__content a {
     text-decoration: underline;
-}
-.post__content a:hover {
-    font-weight: bold;
 }
 .post__content strong {
     font-weight: 700;
@@ -236,13 +225,6 @@ ul {
 .about {
     padding-bottom: $space-lg;
 }
-.about__title {
-    font-size: calc(#{$font-base} * #{$font-scale} * #{$font-scale});
-    font-weight: 700;
-    margin-top: $space-lg;
-    margin-bottom: $space-sm;
-    letter-spacing: -0.01em;
-}
 .about__content {
     margin-top: $space-lg;
 }
@@ -261,13 +243,6 @@ ul {
 
 .projects {
     padding-bottom: $space-lg;
-}
-.projects__title {
-    font-size: calc(#{$font-base} * #{$font-scale} * #{$font-scale});
-    font-weight: 700;
-    margin-top: $space-lg;
-    margin-bottom: $space-md;
-    letter-spacing: -0.01em;
 }
 .projects__section {
     margin-bottom: $space-xl;

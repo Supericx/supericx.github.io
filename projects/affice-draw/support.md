@@ -5,7 +5,7 @@ description: Get help with Affice Draw handwriting, Markdown notes, iCloud sync,
 permalink: /projects/affice-draw/support/
 ---
 
-[简体中文](#zh) · [Privacy policy]({{ '/projects/affice-draw/privacy/' | relative_url }})
+[简体中文](#zh) · [Privacy policy](/projects/affice-draw/privacy/)
 
 For help with Affice Draw, to report a bug, or to suggest a feature, email **Lei Zhang** at [supericzl@gmail.com](mailto:supericzl@gmail.com?subject=Affice%20Draw%20Support). For a bug report, include your device, app and system versions, and the steps that led to the problem. Please leave out private notes and GitHub tokens.
 
@@ -33,6 +33,6 @@ Public GitHub posts can be read without a token. To publish, open **Settings →
 
 **能读博客却无法发布？** 公开仓库允许直接阅读。要发布，请在 **Settings → GitHub Blog** 填入仅授权目标仓库的细粒度令牌，并授予 **Contents: Read and write** 权限。在文字笔记菜单中选择 **Publish to blog**，确认目标位置后再发布。
 
-[隐私政策]({{ '/projects/affice-draw/privacy/' | relative_url }}#zh)
+[隐私政策](/projects/affice-draw/privacy/#zh)
 
 </section>

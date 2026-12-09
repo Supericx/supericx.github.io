@@ -6,7 +6,7 @@ title: Projects
 
 <article class="projects">
     {%- include back-link.html -%}
-    <h1 class="projects__title">My Projects</h1>
+    <h1 class="page-title">My Projects</h1>
 
     <section class="projects__section">
         <h2>Featured Projects</h2>

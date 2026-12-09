@@ -32,7 +32,9 @@ bundle exec jekyll build
 - `_layouts/default.html` - Base HTML template
 - `_layouts/post.html` - Blog post template (extends default)
 - `_layouts/about.html` - About page template (extends default)
-- `_includes/header.html` - Site header with navigation
+- `_layouts/project-page.html` - Project subpages such as support and privacy (extends default)
+- `_includes/header.html` - Site header with navigation; the site name is the `<h1>` only on the homepage, every other page uses its own title as `<h1>`
+- `_includes/back-link.html` - Back link; takes optional `url` and `label` parameters
 
 ### Styling
 - `assets/css/main.scss` - Main stylesheet, imports partials
