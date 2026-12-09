@@ -3,7 +3,6 @@ name: Lei Zhang
 description: Personal blog and portfolio of Lei Zhang
 url: https://www.leizhang.ai
 timezone: Asia/Shanghai
-google_verification: null
 
 
 # Plugins
@@ -16,8 +15,15 @@ permalink: /:title/
 
 
 # File management
-include: [".htaccess"]
-exclude: ["README.md", "LICENSE", "_posts/archive", "Gemfile", "Gemfile.lock"]
+exclude:
+  - README.md
+  - LICENSE
+  - CLAUDE.md
+  - Redesigning Companies with AI and Humans.md
+  - _posts/archive
+  - Gemfile
+  - Gemfile.lock
+  - vendor
 
 
 # Sass
