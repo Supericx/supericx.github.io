@@ -2,7 +2,7 @@
 layout: default
 ---
 <article>
-    <a class="back-link" href="/projects/">← Projects</a>
+    {%- include back-link.html url="/projects/" label="Projects" %}
     <h1 class="page-title">{{ page.title }}</h1>
     <div class="prose">
         {{ content }}

@@ -10,22 +10,23 @@
 
 :root {
     color-scheme: light dark;
-    --color-fg: #262626;
-    --color-muted: #6b6b6b;
+    --color-fg: #272727;
+    --color-muted: #747474;
     --color-bg: #ffffff;
-    --color-rule: #e6e6e6;
-    --color-subtle: #f5f5f4;
-    --color-accent: #2f5bb7;
+    --color-grey: #eeeeee;
+    --color-link: #1a0dab;
+    --color-code-bg: #272727;
+    --color-code-fg: #00ff00;
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --color-fg: #e5e5e5;
-        --color-muted: #9b9b9b;
+        --color-fg: #e4e4e4;
+        --color-muted: #9a9a9a;
         --color-bg: #161616;
-        --color-rule: #303030;
-        --color-subtle: #222222;
-        --color-accent: #8fb0f2;
+        --color-grey: #2c2c2c;
+        --color-link: #8ab4f8;
+        --color-code-bg: #000000;
     }
 }
 
@@ -39,6 +40,12 @@ body {
     font-family: $font-mono;
     font-size: 100%;
     line-height: $line-height-base;
+}
+
+h1, h2 {
+    margin-bottom: $space-sm;
+    line-height: $line-height-heading;
+    letter-spacing: -0.02em;
 }
 
 strong,
@@ -56,7 +63,7 @@ p {
 }
 
 a {
-    color: inherit;
+    color: var(--color-link);
 }
 a:hover {
     text-decoration: underline;
@@ -64,11 +71,6 @@ a:hover {
 
 ul {
     list-style: none;
-}
-
-:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
 }
 
 // ===================
@@ -92,24 +94,14 @@ ul {
     display: inline-block;
     margin-bottom: $space-md;
     font-size: 0.9em;
-    color: var(--color-muted);
 }
 
 .page-title {
     font-size: calc(#{$font-base} * #{$font-scale} * #{$font-scale});
     font-weight: 700;
-    line-height: $line-height-heading;
+    margin-top: $space-lg;
+    margin-bottom: $space-sm;
     letter-spacing: -0.01em;
-    margin-bottom: $space-lg;
-}
-
-.section-title {
-    font-size: 0.875rem;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--color-muted);
-    margin-bottom: $space-md;
 }
 
 // ===================
@@ -117,83 +109,79 @@ ul {
 // ===================
 
 .wrapper {
-    max-width: $measure;
-    margin: 0 auto;
-    padding: $space-xl $space-md;
+    max-width: 600px;
+    margin: auto;
+    padding: $space-md;
 }
 @media screen and (min-width: $bp-mobile) {
     .wrapper {
         padding: $space-3xl $space-lg;
     }
 }
+@media screen and (min-width: $bp-tablet) {
+    .wrapper {
+        max-width: 720px;
+    }
+}
 
 // ===================
-// HEADER & FOOTER
+// HEADER
 // ===================
 
 .header {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: $space-sm $space-lg;
-    margin-bottom: $space-2xl;
+    padding-bottom: $space-2xl;
 }
 .header__title {
     font-size: calc(#{$font-base} * #{$font-scale} * #{$font-scale});
-    font-weight: 700;
     line-height: $line-height-heading;
     letter-spacing: -0.02em;
-    margin: 0;
+    margin-bottom: 0;
 }
-.header__title a:hover {
-    text-decoration: none;
+.header ul {
+    margin-top: $space-sm;
 }
-.header__nav ul {
-    display: flex;
-    gap: $space-md;
-}
-.header__nav a {
-    color: var(--color-muted);
-}
-.header__nav a:hover {
-    color: var(--color-fg);
+.header li {
+    padding: $space-xs 0;
 }
 
-.footer {
-    margin-top: $space-3xl;
-    padding-top: $space-lg;
-    border-top: 1px solid var(--color-rule);
-    font-size: 0.875rem;
-    color: var(--color-muted);
-}
-.footer p {
-    margin: 0;
+@media screen and (min-width: $bp-mobile) {
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+    }
+    .header li {
+        display: inline;
+        padding: 0 0 0 $space-xs;
+    }
 }
 
 // ===================
 // HOMEPAGE
 // ===================
 
-.post-list li {
-    display: grid;
-    grid-template-columns: 7rem 1fr;
-    gap: $space-md;
-    padding: $space-xs 0;
+.portfolio,
+.blog {
+    padding-bottom: $space-lg;
 }
-.post-list__date {
+.portfolio h2,
+.blog h2 {
+    font-size: calc(#{$font-base} * #{$font-scale});
+    margin-bottom: $space-sm;
+}
+.portfolio li,
+.blog li {
+    padding: $space-sm 0;
+}
+.blog .date {
     color: var(--color-muted);
-    font-variant-numeric: tabular-nums;
+    font-size: 0.9em;
 }
 
-@media screen and (max-width: $bp-mobile) {
-    .post-list li {
-        grid-template-columns: 1fr;
-        gap: 0;
-        padding: $space-sm 0;
-    }
-    .post-list__date {
-        font-size: 0.875rem;
+@media screen and (min-width: $bp-mobile) {
+    .portfolio li,
+    .blog li {
+        padding: $space-xs $space-sm;
     }
 }
 
@@ -201,15 +189,13 @@ ul {
 // POST
 // ===================
 
-.post__header {
-    margin-bottom: $space-xl;
-}
-.post__header .page-title {
-    margin-bottom: $space-xs;
+.post__title {
+    text-decoration: underline;
 }
 .post__date {
-    color: var(--color-muted);
-    font-size: 0.9em;
+    display: block;
+    font-style: italic;
+    margin-bottom: $space-md;
 }
 
 .post-nav {
@@ -224,10 +210,11 @@ ul {
 }
 
 // ===================
-// PROSE (rendered Markdown)
+// PROSE (long-form Markdown: posts and project pages)
 // ===================
 
 .prose {
+    padding-top: $space-xl;
     font-family: $font-serif;
     font-size: $font-prose;
     line-height: $line-height-prose;
@@ -235,8 +222,7 @@ ul {
 .prose p,
 .prose ul,
 .prose ol,
-.prose blockquote,
-.prose pre {
+.prose blockquote {
     margin-bottom: 1.25em;
 }
 .prose h1,
@@ -246,74 +232,92 @@ ul {
     font-size: calc(#{$font-base} * #{$font-scale});
     font-weight: 700;
     line-height: $line-height-heading;
-    margin: $space-2xl 0 $space-sm;
+    letter-spacing: -0.01em;
+    margin-top: $space-xl;
+    margin-bottom: $space-md;
 }
 .prose a {
-    color: var(--color-accent);
     text-decoration: underline;
-    text-underline-offset: 0.15em;
-}
-.prose ul,
-.prose ol {
-    padding-left: 1.5em;
 }
 .prose ul {
-    list-style: disc;
+    list-style: circle;
+    margin-left: $space-lg;
 }
 .prose ol {
     list-style: decimal;
+    margin-left: $space-lg;
 }
 .prose li {
-    margin-bottom: $space-xs;
+    padding: $space-xs 0;
 }
 .prose blockquote {
     padding-left: $space-md;
-    border-left: 3px solid var(--color-rule);
-    color: var(--color-muted);
+    border-left: 3px solid var(--color-grey);
 }
 .prose img {
-    display: block;
+    margin: $space-sm 0;
     max-width: 100%;
-    height: auto;
-    margin: $space-lg 0;
-}
-.prose hr {
-    border: 0;
-    border-top: 1px solid var(--color-rule);
-    margin: $space-2xl 0;
 }
 .prose code {
     font-family: $font-mono;
+    padding: $space-xs;
     font-size: 0.85em;
-    padding: 0.1em 0.3em;
     border-radius: 3px;
-    background: var(--color-subtle);
+    background: var(--color-grey);
+    line-height: $line-height-tight;
 }
 .prose pre {
-    padding: $space-md;
-    border-radius: 4px;
-    background: var(--color-subtle);
+    margin: $space-sm 0 $space-md;
+    padding: $space-sm;
+    border-radius: 3px;
+    background: var(--color-code-bg);
     line-height: $line-height-tight;
     overflow-x: auto;
 }
 .prose pre code {
-    padding: 0;
+    color: var(--color-code-fg);
     background: none;
+}
+
+// ===================
+// ABOUT
+// ===================
+
+.about__content {
+    margin-top: $space-lg;
+}
+.about__content h1,
+.about__content h2,
+.about__content h3 {
+    font-size: calc(#{$font-base} * #{$font-scale});
+    font-style: italic;
+    margin-top: $space-xl;
+    margin-bottom: $space-sm;
 }
 
 // ===================
 // PROJECTS
 // ===================
 
+.projects__section {
+    margin-bottom: $space-xl;
+}
+.projects__section h2 {
+    font-size: calc(#{$font-base} * #{$font-scale});
+    font-weight: 700;
+    margin-bottom: $space-md;
+    border-bottom: 1px solid var(--color-grey);
+    padding-bottom: $space-xs;
+}
 .project-card {
     margin-bottom: $space-xl;
-    padding-bottom: $space-lg;
-    border-bottom: 1px solid var(--color-rule);
+    padding-bottom: $space-md;
+    border-bottom: 1px dashed var(--color-grey);
 }
 .project-card:last-child {
     border-bottom: none;
 }
-.project-card h2 {
+.project-card h3 {
     font-size: calc(#{$font-base} * #{$font-scale});
     font-weight: 700;
     margin-bottom: $space-sm;
@@ -323,11 +327,9 @@ ul {
 }
 .project-card ul {
     list-style: circle;
-    margin: 0 0 $space-sm $space-lg;
+    margin-left: $space-md;
+    margin-bottom: $space-sm;
 }
 .project-card li {
     padding: $space-xs 0;
-}
-.project-card a {
-    color: var(--color-accent);
 }

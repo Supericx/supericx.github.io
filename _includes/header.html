@@ -2,9 +2,9 @@
     {%- if page.url == "/" %}
     <h1 class="header__title">{{ site.name }}</h1>
     {%- else %}
-    <p class="header__title"><a href="/">{{ site.name }}</a></p>
+    <p class="header__title">{{ site.name }}</p>
     {%- endif %}
-    <nav class="header__nav" aria-label="Main navigation">
+    <nav aria-label="Main navigation">
         <ul>
             {%- for item in site.data.navigation %}
             <li><a href="{{ item.url }}">{{ item.title }}</a></li>

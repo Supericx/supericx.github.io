@@ -2,8 +2,9 @@
 layout: default
 ---
 <article>
-    <h1 class="page-title">About</h1>
-    <div class="prose">
+    {%- include back-link.html %}
+    <h1 class="page-title">About Me:</h1>
+    <div class="about__content">
         {{ content }}
     </div>
 </article>

@@ -1,13 +1,21 @@
 ---
 layout: default
 ---
-<section aria-labelledby="posts-title">
-    <h2 class="section-title" id="posts-title">Posts</h2>
-    <ul class="post-list">
+<section class="portfolio">
+    <h2>Current Project:</h2>
+    <ul>
+        {%- for website in site.data.websites %}
+        <li><a href="{{ website.url }}">{{ website.name }}</a></li>
+        {%- endfor %}
+    </ul>
+</section>
+
+<section class="blog">
+    <h2>Blog Posts:</h2>
+    <ul>
         {%- for post in site.posts %}
         <li>
-            <time class="post-list__date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%Y-%m-%d' }}</time>
-            <a href="{{ post.url }}">{{ post.title }}</a>
+            <time class="date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%B %-d, %Y' }}</time> - <a href="{{ post.url }}">{{ post.title }}</a>
         </li>
         {%- endfor %}
     </ul>
