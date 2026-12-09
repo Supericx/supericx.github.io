@@ -11,25 +11,8 @@ featured:
       - title: Privacy policy
         url: /projects/affice-draw/privacy/
 
-  - name: AI-Powered Code Assistant
-    description: A sophisticated code analysis tool that leverages machine learning to provide intelligent suggestions and automated refactoring capabilities. Built with Python and TensorFlow.
-    tech: Python, TensorFlow, Flask, React
-    status: Active Development
-    features:
-      - Real-time code analysis
-      - Smart refactoring suggestions
-      - Integration with popular IDEs
-      - Custom rule engine
-
   - name: Berry Go
-    description: 
-    tech: 
-    status: on sale
-    features:
+    status: On sale
 
   - name: HaoEd 2.0
-    description: 
-    tech: 
-    status: updating
-    features:
-    
+    status: Updating

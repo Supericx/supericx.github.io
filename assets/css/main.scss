@@ -272,19 +272,12 @@ ul {
 .projects__section {
     margin-bottom: $space-xl;
 }
-.projects__section h3 {
+.projects__section h2 {
     font-size: calc(#{$font-base} * #{$font-scale});
     font-weight: 700;
     margin-bottom: $space-md;
     border-bottom: 1px solid $color-grey;
     padding-bottom: $space-xs;
-}
-.projects__section ul {
-    list-style: disc;
-    margin-left: $space-md;
-}
-.projects__section li {
-    padding: $space-xs 0;
 }
 .project-card {
     margin-bottom: $space-xl;
@@ -294,7 +287,7 @@ ul {
 .project-card:last-child {
     border-bottom: none;
 }
-.project-card h4 {
+.project-card h3 {
     font-size: calc(#{$font-base} * #{$font-scale});
     font-weight: 700;
     margin-bottom: $space-sm;
