@@ -21,6 +21,9 @@ exclude:
   - CLAUDE.md
   - Redesigning Companies with AI and Humans.md
   - _posts/archive
+  - assets/img/disk_info.png     # images used only by archived posts
+  - assets/img/openCL.png
+  - assets/img/system_info1.png
   - Gemfile
   - Gemfile.lock
   - vendor

@@ -23,7 +23,7 @@ bundle exec jekyll build
 
 ### Content
 - **Blog posts**: `_posts/YYYY-MM-DD-title.md` (requires `layout: post` and `title` in front matter)
-- **Projects page**: `projects.md`, data in `_data/projects.yml`
+- **Projects page**: `projects.html`, data in `_data/projects.yml`
 - **About page**: `me/index.md`
 - **Navigation**: `_data/navigation.yml`
 - **Homepage "Current Project" links**: `_data/websites.yml`
