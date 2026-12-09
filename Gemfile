@@ -1,5 +1,5 @@
-source 'https://rubygems.org'
+source "https://rubygems.org"
 
-gem 'jekyll', '~> 4.3'
-gem 'jekyll-sitemap'
-gem 'webrick' # Required for Ruby 3.0+
+# Matches the Jekyll version and plugins GitHub Pages builds with.
+gem "github-pages", group: :jekyll_plugins
+gem "webrick" # Required for Ruby 3.0+
