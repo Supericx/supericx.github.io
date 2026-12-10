@@ -6,6 +6,7 @@
  * of whitewater reaches the shore whenever (wall-clock seconds % 3600) / 9
  * passes a whole number. So, from the clock alone, each wave can be heard
  * breaking out at sea, roaring in, rushing up the sand and fizzing back.
+ * When it rains (window.Beach.rain()), a patter of rain joins in.
  *
  * Off until the visitor turns it on (window.SurfSound.toggle()); the choice
  * is remembered. A browser only lets a page start sound after a click or
@@ -110,7 +111,8 @@
             rumble: layer(buffer, 'lowpass', 160, 0.5, 0),
             crash: layer(buffer, 'lowpass', 500, 0.7, 1.5),
             swash: layer(buffer, 'bandpass', 1100, 0.6, 3),
-            fizz: layer(buffer, 'highpass', 4000, 0.5, 4.5)
+            fizz: layer(buffer, 'highpass', 4000, 0.5, 4.5),
+            rain: layer(buffer, 'bandpass', 5000, 0.35, 2.2)
         };
         layers.rumble.gain.gain.value = 0.5;
     }
@@ -122,6 +124,9 @@
         layers.crash.gain.gain.setTargetAtTime(0.06 + 0.8 * level.crash, now, 0.08);
         layers.swash.gain.gain.setTargetAtTime(0.45 * level.swash, now, 0.08);
         layers.fizz.gain.gain.setTargetAtTime(0.22 * level.fizz, now, 0.1);
+        // Rain: a steady patter that comes and goes with the weather.
+        var rain = window.Beach && window.Beach.rain ? window.Beach.rain() : 0;
+        layers.rain.gain.gain.setTargetAtTime(rain * (0.16 + 0.03 * Math.sin(now * 0.7)), now, 0.4);
     }
 
     function remember(value) {

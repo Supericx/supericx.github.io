@@ -365,7 +365,8 @@ ul {
     opacity: 1;
 }
 .scene-panel button[aria-pressed="true"],
-.zen-dock [data-scene][aria-pressed="true"] {
+.zen-dock [data-scene][aria-pressed="true"],
+.zen-dock [data-weather][aria-pressed="true"] {
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 0.3em;
@@ -412,6 +413,9 @@ ul {
 .scene-panel__label {
     margin-bottom: $space-xs;
     opacity: 0.7;
+}
+.scene-options + .scene-panel__label {
+    margin-top: $space-sm;
 }
 .scene-panel__row {
     display: flex;

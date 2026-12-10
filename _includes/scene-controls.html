@@ -4,11 +4,18 @@ shown in zen mode. assets/js/controls.js wires them up; without JavaScript
 neither appears.
 {%- endcomment -%}
 {%- assign scenes = "auto,dawn,day,golden,dusk,night" | split: "," -%}
+{%- assign weathers = "auto,clear,cloudy,rain,fog" | split: "," -%}
 <div id="scene-panel" class="scene-panel glass" popover aria-label="Scene">
     <p class="scene-panel__label" id="scene-panel-label">scene:</p>
     <div class="scene-options" role="group" aria-labelledby="scene-panel-label">
         {%- for scene in scenes %}
         <button type="button" data-scene="{{ scene }}" aria-pressed="false">{{ scene }}</button>
+        {%- endfor %}
+    </div>
+    <p class="scene-panel__label" id="weather-panel-label">weather:</p>
+    <div class="scene-options" role="group" aria-labelledby="weather-panel-label">
+        {%- for weather in weathers %}
+        <button type="button" data-weather="{{ weather }}" aria-pressed="false">{{ weather }}</button>
         {%- endfor %}
     </div>
     <div class="scene-panel__row">
@@ -21,6 +28,11 @@ neither appears.
     <div class="scene-options" role="group" aria-label="Scene">
         {%- for scene in scenes %}
         <button type="button" data-scene="{{ scene }}" aria-pressed="false">{{ scene }}</button>
+        {%- endfor %}
+    </div>
+    <div class="scene-options" role="group" aria-label="Weather">
+        {%- for weather in weathers %}
+        <button type="button" data-weather="{{ weather }}" aria-pressed="false">{{ weather }}</button>
         {%- endfor %}
     </div>
     <button type="button" data-sound aria-pressed="false">sound: off</button>

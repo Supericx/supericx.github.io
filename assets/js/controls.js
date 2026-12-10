@@ -2,7 +2,8 @@
  * The scene panel and zen mode (markup in _includes/scene-controls.html).
  *
  * - The sun button in the header opens the panel: pick the scene (auto
- *   follows local time), turn the surf sound on or off, or go into zen mode.
+ *   follows local time) and the weather (auto changes daily), turn the surf
+ *   sound on or off, or go into zen mode.
  * - Zen mode puts the page away and leaves the beach. A small dock appears
  *   while the pointer moves and fades, with the cursor, when it rests.
  *   Esc or "back to the page" returns.
@@ -30,6 +31,12 @@
         });
     }
 
+    function showWeather(name) {
+        each('[data-weather]', function (button) {
+            button.setAttribute('aria-pressed', String(button.dataset.weather === name));
+        });
+    }
+
     if (beach) {
         each('[data-scene]', function (button) {
             button.addEventListener('click', function () {
@@ -40,8 +47,19 @@
             showScene(event.detail);
         });
         showScene(beach.scene());
+
+        each('[data-weather]', function (button) {
+            button.addEventListener('click', function () {
+                beach.setWeather(button.dataset.weather);
+            });
+        });
+        document.addEventListener('beach:weather', function (event) {
+            showWeather(event.detail);
+        });
+        showWeather(beach.weather());
     } else {
         // No WebGL: the CSS gradient can't change, so offer no choice.
+        // (The weather options share these containers and labels.)
         each('.scene-options, .scene-panel__label', function (element) {
             element.hidden = true;
         });
