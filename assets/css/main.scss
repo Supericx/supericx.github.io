@@ -131,19 +131,48 @@ ul {
     }
 }
 
-// A sheet of paper floating in front of the scene, dimmed a little at night
-// (beach.js sets --scene-light from 0 at night to 1 in daylight).
+// A sheet of paper floating in front of the scene. Layers, top to bottom:
+// light falling from above, the scene's light color (set by beach.js, warm at
+// golden hour, cool and dim at night), embossed grain, and faint mottling.
 .paper {
-    filter: brightness(calc(0.86 + 0.14 * var(--scene-light, 1)));
+    position: relative;
     padding: $space-xl $space-lg;
     border-radius: 2px;
     background-color: var(--color-paper);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.22'/%3E%3C/svg%3E");
+    background-image:
+        linear-gradient(172deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 35%, rgba(60, 45, 25, 0.05)),
+        linear-gradient(var(--paper-light, #fff), var(--paper-light, #fff)),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeConvolveMatrix order='3' kernelMatrix='-1 -1 0 -1 0 1 0 1 1' bias='.5' edgeMode='wrap' preserveAlpha='true'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='.36' intercept='.82'/%3E%3CfeFuncG type='linear' slope='.42' intercept='.79'/%3E%3CfeFuncB type='linear' slope='.52' intercept='.74'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23g%29'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .46 0 0 0 0 .33 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23m%29'/%3E%3C/svg%3E");
+    background-size: 100% 100%, 100% 100%, 300px 300px, 640px 640px;
+    background-blend-mode: normal, multiply, multiply, normal;
     box-shadow:
-        0 1px 1px rgba(0, 0, 0, 0.08),
-        0 6px 14px rgba(0, 0, 0, 0.12),
-        0 24px 60px rgba(0, 0, 0, 0.22);
+        0 1px 1px rgba(0, 0, 0, 0.1),
+        0 4px 10px rgba(0, 0, 0, 0.1),
+        0 22px 50px rgba(0, 0, 0, 0.2);
 }
+
+// The bottom corners lift slightly off the page, so their shadow falls further.
+.paper::before,
+.paper::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    bottom: 16px;
+    width: 40%;
+    height: 30%;
+    max-height: 200px;
+    box-shadow: 0 16px 22px rgba(0, 0, 0, 0.32);
+}
+.paper::before {
+    left: 14px;
+    transform: rotate(-2.5deg);
+}
+.paper::after {
+    right: 14px;
+    transform: rotate(2.5deg);
+}
+
 @media screen and (min-width: $bp-mobile) {
     .paper {
         padding: $space-2xl $space-2xl $space-xl;
@@ -159,7 +188,8 @@ ul {
     padding: $space-sm $space-lg;
     border: 1px solid rgba(255, 255, 255, 0.35);
     border-radius: 1.25rem;
-    background: rgba(20, 30, 45, 0.28);
+    background-color: rgba(20, 30, 45, 0.28);
+    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02) 60%);
     -webkit-backdrop-filter: blur(22px) saturate(160%);
     backdrop-filter: blur(22px) saturate(160%);
     box-shadow:
@@ -203,7 +233,7 @@ ul {
 // Without backdrop blur the glass would be hard to read; make it more opaque.
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .header {
-        background: rgba(20, 30, 45, 0.6);
+        background-color: rgba(20, 30, 45, 0.6);
     }
 }
 

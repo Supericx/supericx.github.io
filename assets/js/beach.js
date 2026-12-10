@@ -3,9 +3,10 @@
  *
  * One full-screen WebGL fragment shader draws the sky, sea, surf and sand;
  * there are no images or video. The light follows the visitor's local time
- * (or ?scene=dawn|day|golden|dusk|night). It caps at 30 fps, lowers its
- * resolution on slow devices, pauses in background tabs, and draws a single
- * still frame when the visitor prefers reduced motion. Without WebGL the CSS
+ * (or ?scene=dawn|day|golden|dusk|night) and tints the paper through
+ * --paper-light; the camera turns slightly with the pointer. It caps at
+ * 30 fps, lowers its resolution on slow devices, pauses in background tabs,
+ * and draws a single still frame when the visitor prefers reduced motion. Without WebGL the CSS
  * gradient on <body> stays visible.
  */
 (function () {
@@ -38,6 +39,7 @@ uniform vec3 uSunCol;
 uniform vec3 uZenith;
 uniform vec3 uHorizon;
 uniform float uStars;
+uniform vec2 uLook;               // small camera turn (yaw, pitch) in radians, for parallax
 
 // World units are metres. The camera stands on the beach looking out to sea
 // along +z; the sand slopes gently down into the water.
@@ -344,9 +346,12 @@ void main() {
 
     vec3 ro = vec3(0.0, CAM_HEIGHT, 0.0);
     vec3 rd = normalize(vec3(uv, 1.5));
-    float c = cos(PITCH);
-    float s = sin(PITCH);
+    float c = cos(PITCH + uLook.y);
+    float s = sin(PITCH + uLook.y);
     rd = vec3(rd.x, rd.y * c - rd.z * s, rd.y * s + rd.z * c);
+    c = cos(uLook.x);
+    s = sin(uLook.x);
+    rd = vec3(rd.x * c + rd.z * s, rd.y, rd.z * c - rd.x * s);
 
     vec3 col;
     if (rd.y >= 0.0) {
@@ -389,10 +394,10 @@ void main() {
     // Lighting presets. Colors are linear RGB; sun elevation and azimuth are
     // in degrees (azimuth 0 is straight out to sea).
     var SCENES = {
-        night:  { el: 12, az: 8, sun: [0.11, 0.13, 0.18], zenith: [0.002, 0.004, 0.012], horizon: [0.014, 0.022, 0.045], stars: 1 },
+        night:  { el: 12, az: -22, sun: [0.11, 0.13, 0.18], zenith: [0.002, 0.004, 0.012], horizon: [0.014, 0.022, 0.045], stars: 1 },
         dawn:   { el: -3, az: -25, sun: [0.45, 0.25, 0.28], zenith: [0.03, 0.05, 0.16], horizon: [0.55, 0.32, 0.32], stars: 0.2 },
         day:    { el: 50, az: -35, sun: [1.6, 1.5, 1.35], zenith: [0.05, 0.2, 0.62], horizon: [0.45, 0.62, 0.85], stars: 0 },
-        golden: { el: 6, az: 15, sun: [2.2, 1.1, 0.4], zenith: [0.03, 0.07, 0.24], horizon: [1.1, 0.42, 0.12], stars: 0 },
+        golden: { el: 6, az: 22, sun: [2.2, 1.1, 0.4], zenith: [0.03, 0.07, 0.24], horizon: [1.1, 0.42, 0.12], stars: 0 },
         dusk:   { el: -4, az: 10, sun: [0.5, 0.22, 0.2], zenith: [0.025, 0.035, 0.12], horizon: [0.6, 0.25, 0.2], stars: 0.25 }
     };
 
@@ -473,7 +478,7 @@ void main() {
     gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
     var uniforms = {};
-    ['uRes', 'uTime', 'uSunDir', 'uSunCol', 'uZenith', 'uHorizon', 'uStars'].forEach(function (name) {
+    ['uRes', 'uTime', 'uSunDir', 'uSunCol', 'uZenith', 'uHorizon', 'uStars', 'uLook'].forEach(function (name) {
         uniforms[name] = gl.getUniformLocation(program, name);
     });
 
@@ -485,21 +490,33 @@ void main() {
     var resolution = 0.75;
     var seconds = 0;
 
+    var look = { x: 0, y: 0, targetX: 0, targetY: 0 };
+
     function render() {
+        gl.uniform2f(uniforms.uLook, look.x, look.y);
         gl.uniform1f(uniforms.uTime, seconds);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
-    // 0 at night, 1 in daylight; the stylesheet dims the paper with it.
-    function sceneLight(scene) {
-        var sun = 0.3 * scene.sun[0] + 0.6 * scene.sun[1] + 0.1 * scene.sun[2];
-        var sky = 0.3 * scene.horizon[0] + 0.6 * scene.horizon[1] + 0.1 * scene.horizon[2];
-        return Math.min(1, sun * Math.max(0, Math.sin(scene.el * Math.PI / 180)) + sky);
+    // The light falling on the paper: warm at golden hour, cool and dim at
+    // night. The stylesheet multiplies the paper by this color.
+    function paperLight(scene) {
+        var sunUp = Math.max(0, Math.sin(scene.el * Math.PI / 180));
+        var light = [0, 1, 2].map(function (i) {
+            return scene.sun[i] * sunUp + scene.horizon[i] * 0.6 + scene.zenith[i] * 0.4;
+        });
+        var peak = Math.max(light[0], light[1], light[2]);
+        var luminance = Math.min(1, 0.3 * light[0] + 0.6 * light[1] + 0.1 * light[2]);
+        var brightness = 0.88 + 0.12 * luminance;
+        var rgb = light.map(function (channel) {
+            return Math.round(255 * brightness * lerp(1, channel / peak, 0.1));
+        });
+        return 'rgb(' + rgb.join(' ') + ')';
     }
 
     function applyScene() {
         var scene = currentScene();
-        document.documentElement.style.setProperty('--scene-light', sceneLight(scene).toFixed(2));
+        document.documentElement.style.setProperty('--paper-light', paperLight(scene));
         gl.uniform3fv(uniforms.uSunDir, sunDirection(scene));
         gl.uniform3fv(uniforms.uSunCol, scene.sun);
         gl.uniform3fv(uniforms.uZenith, scene.zenith);
@@ -527,6 +544,14 @@ void main() {
     var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (reduceMotion.matches) return;
 
+    // Turn the camera slightly towards the pointer, as if looking through a window.
+    var LOOK_YAW = 0.03;
+    var LOOK_PITCH = 0.015;
+    window.addEventListener('pointermove', function (event) {
+        look.targetX = (event.clientX / window.innerWidth - 0.5) * LOOK_YAW;
+        look.targetY = (0.5 - event.clientY / window.innerHeight) * LOOK_PITCH;
+    });
+
     var FRAME_INTERVAL = 1000 / 30;
     var SLOW_FRAME = 1000 / 20;
     var lastFrame = 0;
@@ -549,6 +574,8 @@ void main() {
         }
         lastFrame = now;
         seconds = now / 1000;
+        look.x += (look.targetX - look.x) * 0.06;
+        look.y += (look.targetY - look.y) * 0.06;
         render();
     }
 

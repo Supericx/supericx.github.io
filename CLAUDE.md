@@ -39,8 +39,8 @@ bundle exec jekyll build
 
 ### Design
 Modern meets retro: a live, photoreal beach behind frosted glass and paper.
-- `assets/js/beach.js` - The background. One WebGL fragment shader draws sky, sea, surf and sand procedurally (no images or video) onto `<canvas class="scene">`. Lighting follows the visitor's local time; `?scene=dawn|day|golden|dusk|night` forces one. Caps at 30 fps, lowers resolution on slow devices, renders one still frame under `prefers-reduced-motion`. Sets `--scene-light` (0 night to 1 day) on `<html>` so the paper dims at night. Without WebGL the CSS gradient on `<html>` shows instead.
-- The header is a frosted-glass bar (`backdrop-filter`); `<main class="paper">` is a sheet of paper with an SVG noise texture and a soft shadow.
+- `assets/js/beach.js` - The background. One WebGL fragment shader draws sky, sea, surf and sand procedurally (no images or video) onto `<canvas class="scene">`. Lighting follows the visitor's local time; `?scene=dawn|day|golden|dusk|night` forces one. Caps at 30 fps, lowers resolution on slow devices, renders one still frame under `prefers-reduced-motion`. Sets `--paper-light` on `<html>`, the color of the light falling on the paper (warm at golden hour, cool and dim at night). The camera turns slightly with the pointer. Without WebGL the CSS gradient on `<html>` shows instead.
+- The header is a frosted-glass bar (`backdrop-filter`); `<main class="paper">` is a sheet of paper: embossed grain (SVG `feConvolveMatrix` with `edgeMode="wrap"`, so the tile repeats without seams), faint mottling, a top-light gradient, the scene's light color multiplied in, and lifted-corner shadows from `::before`/`::after`. Keep `.paper` free of anything that creates a stacking context (filter, transform, opacity, z-index), or those corner shadows paint on top of the paper.
 - Text colors are fixed to the paper; there is no dark-mode palette.
 
 ### Styling
