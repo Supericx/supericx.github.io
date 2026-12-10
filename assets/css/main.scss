@@ -8,35 +8,29 @@
 // COLORS
 // ===================
 
+// The page is paper over a live scene, so text colors are fixed to the paper
+// rather than switching with the system color scheme.
 :root {
-    color-scheme: light dark;
     --color-fg: #272727;
-    --color-muted: #747474;
-    --color-bg: #ffffff;
-    --color-grey: #eeeeee;
+    --color-muted: #6f6a62;
+    --color-grey: #e4ddd0;
     --color-link: #1a0dab;
+    --color-paper: #f6f1e7;
     --color-code-bg: #272727;
     --color-code-fg: #00ff00;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root {
-        --color-fg: #e4e4e4;
-        --color-muted: #9a9a9a;
-        --color-bg: #161616;
-        --color-grey: #2c2c2c;
-        --color-link: #8ab4f8;
-        --color-code-bg: #000000;
-    }
 }
 
 // ===================
 // BASE STYLES
 // ===================
 
+html {
+    // Shown until the scene's first frame, and kept when WebGL is unavailable.
+    background: linear-gradient(#7da6d8 0%, #c9dbe8 42%, #5b9fb0 44%, #a9cfcf 62%, #d9c9a8 72%, #cbb38c 100%) fixed;
+}
+
 body {
     color: var(--color-fg);
-    background: var(--color-bg);
     font-family: $font-mono;
     font-size: 100%;
     line-height: $line-height-base;
@@ -82,7 +76,7 @@ ul {
     top: -40px;
     left: 0;
     background: var(--color-fg);
-    color: var(--color-bg);
+    color: var(--color-paper);
     padding: $space-sm $space-md;
     z-index: 100;
 }
@@ -105,8 +99,21 @@ ul {
 }
 
 // ===================
-// LAYOUT
+// SCENE & LAYOUT
 // ===================
+
+.scene {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+}
+.scene.is-ready {
+    opacity: 1;
+}
 
 .wrapper {
     max-width: 600px;
@@ -124,12 +131,45 @@ ul {
     }
 }
 
+// A sheet of paper floating in front of the scene, dimmed a little at night
+// (beach.js sets --scene-light from 0 at night to 1 in daylight).
+.paper {
+    filter: brightness(calc(0.86 + 0.14 * var(--scene-light, 1)));
+    padding: $space-xl $space-lg;
+    border-radius: 2px;
+    background-color: var(--color-paper);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.22'/%3E%3C/svg%3E");
+    box-shadow:
+        0 1px 1px rgba(0, 0, 0, 0.08),
+        0 6px 14px rgba(0, 0, 0, 0.12),
+        0 24px 60px rgba(0, 0, 0, 0.22);
+}
+@media screen and (min-width: $bp-mobile) {
+    .paper {
+        padding: $space-2xl $space-2xl $space-xl;
+    }
+}
+
 // ===================
-// HEADER
+// HEADER (frosted glass)
 // ===================
 
 .header {
-    padding-bottom: $space-2xl;
+    margin-bottom: $space-lg;
+    padding: $space-sm $space-lg;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 1.25rem;
+    background: rgba(20, 30, 45, 0.28);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.35),
+        0 10px 30px rgba(0, 0, 0, 0.15);
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.header a {
+    color: #fff;
 }
 .header__title {
     font-size: calc(#{$font-base} * #{$font-scale} * #{$font-scale});
@@ -138,10 +178,11 @@ ul {
     margin-bottom: 0;
 }
 .header ul {
-    margin-top: $space-sm;
+    margin-top: $space-xs;
 }
 .header li {
-    padding: $space-xs 0;
+    display: inline;
+    padding-right: $space-md;
 }
 
 @media screen and (min-width: $bp-mobile) {
@@ -149,10 +190,20 @@ ul {
         display: flex;
         justify-content: space-between;
         align-items: baseline;
+        border-radius: 999px;
+    }
+    .header ul {
+        margin-top: 0;
     }
     .header li {
-        display: inline;
-        padding: 0 0 0 $space-xs;
+        padding: 0 0 0 $space-sm;
+    }
+}
+
+// Without backdrop blur the glass would be hard to read; make it more opaque.
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .header {
+        background: rgba(20, 30, 45, 0.6);
     }
 }
 
@@ -163,6 +214,9 @@ ul {
 .portfolio,
 .blog {
     padding-bottom: $space-lg;
+}
+.blog {
+    padding-bottom: 0;
 }
 .portfolio h2,
 .blog h2 {

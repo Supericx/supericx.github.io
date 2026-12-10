@@ -1,0 +1,556 @@
+/*
+ * A procedurally rendered beach for the page background.
+ *
+ * One full-screen WebGL fragment shader draws the sky, sea, surf and sand;
+ * there are no images or video. The light follows the visitor's local time
+ * (or ?scene=dawn|day|golden|dusk|night). It caps at 30 fps, lowers its
+ * resolution on slow devices, pauses in background tabs, and draws a single
+ * still frame when the visitor prefers reduced motion. Without WebGL the CSS
+ * gradient on <body> stays visible.
+ */
+(function () {
+    'use strict';
+
+    var canvas = document.querySelector('.scene');
+    if (!canvas) return;
+
+    var gl = canvas.getContext('webgl', {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        powerPreference: 'low-power'
+    });
+    if (!gl) return;
+
+    var VERTEX_SHADER = 'attribute vec2 aPos; void main() { gl_Position = vec4(aPos, 0.0, 1.0); }';
+
+    var FRAGMENT_SHADER = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec3 uSunDir;
+uniform vec3 uSunCol;
+uniform vec3 uZenith;
+uniform vec3 uHorizon;
+uniform float uStars;
+
+// World units are metres. The camera stands on the beach looking out to sea
+// along +z; the sand slopes gently down into the water.
+const float CAM_HEIGHT = 1.7;
+const float PITCH = 0.03;
+const float SLOPE = 0.035;
+const float SEA_LEVEL = -0.315;
+const float SHORE = 9.0;            // where the sand meets sea level: -SEA_LEVEL / SLOPE
+const float MAX_RUNUP = 3.5;        // how far a wave washes up the sand beyond the shore line
+const float WAVE_HEIGHT = 0.55;
+const int WAVES = 14;
+const float PI = 3.14159265;
+
+// ---------------------------------------------------------------- noise
+
+float hash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+vec2 hash2(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+}
+
+// Gradient noise in roughly [-0.7, 0.7].
+float gnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(hash2(i) * 2.0 - 1.0, f);
+    float b = dot(hash2(i + vec2(1.0, 0.0)) * 2.0 - 1.0, f - vec2(1.0, 0.0));
+    float c = dot(hash2(i + vec2(0.0, 1.0)) * 2.0 - 1.0, f - vec2(0.0, 1.0));
+    float d = dot(hash2(i + 1.0) * 2.0 - 1.0, f - 1.0);
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+const mat2 OCTAVE = mat2(1.6, 1.2, -1.2, 1.6);
+
+// Fractal noise in roughly [-1, 1].
+float fbm(vec2 p) {
+    float sum = 0.0;
+    float amp = 0.6;
+    for (int i = 0; i < 4; i++) {
+        sum += amp * gnoise(p);
+        p = OCTAVE * p;
+        amp *= 0.5;
+    }
+    return sum;
+}
+
+// Distance to the nearest of a set of drifting points: cells for foam bubbles.
+float cells(vec2 p, float t) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    float nearest = 8.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y));
+            vec2 o = 0.5 + 0.45 * sin(t + 6.2831 * hash2(i + g));
+            vec2 r = g + o - f;
+            nearest = min(nearest, dot(r, r));
+        }
+    }
+    return sqrt(nearest);
+}
+
+// ---------------------------------------------------------------- sky
+
+vec3 ambientLight() {
+    return mix(uHorizon, uZenith, 0.4) * 0.5;
+}
+
+float sunAboveHorizon() {
+    return smoothstep(-0.03, 0.04, uSunDir.y);
+}
+
+// 0 under moonlight, 1 in full sun.
+float daylight() {
+    return smoothstep(0.2, 0.8, dot(uSunCol, vec3(0.3, 0.6, 0.1)));
+}
+
+vec3 sky(vec3 rd) {
+    float y = max(rd.y, 0.0);
+    vec3 col = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.4, y), 0.6));
+
+    float sd = max(dot(rd, uSunDir), 0.0);
+    col += uSunCol * (0.12 * pow(sd, 8.0) + 0.35 * pow(sd, 90.0));
+    col += uSunCol * 5.0 * smoothstep(0.99985, 0.99994, sd);
+
+    if (uStars > 0.0) {
+        vec2 grid = vec2(atan(rd.x, rd.z), asin(rd.y)) * 160.0;
+        vec2 cell = floor(grid);
+        vec2 offset = fract(grid) - (0.25 + 0.5 * hash2(cell));
+        float point = 1.0 - smoothstep(0.0, 0.08, length(offset));
+        float twinkle = 0.7 + 0.3 * sin(uTime * (1.0 + 3.0 * hash(cell + 3.0)) + 6.28 * hash(cell));
+        float star = point * step(0.985, hash(cell)) * hash(cell + 7.0) * twinkle;
+        col += vec3(star) * uStars * smoothstep(0.02, 0.2, y);
+    }
+
+    vec2 uv = rd.xz / (y + 0.06);
+    float cloud = fbm(uv * 0.3 + vec2(uTime * 0.006, 0.0)) * 0.5 + 0.5;
+    cloud = smoothstep(0.5, 0.75, cloud) * smoothstep(0.0, 0.12, y);
+    float shade = fbm(uv * 0.6 + vec2(uTime * 0.006, 0.0) + 2.0) * 0.5 + 0.5;
+    vec3 cloudCol = ambientLight() * 1.8 + uSunCol * (0.2 + 0.25 * shade + 0.6 * pow(sd, 3.0));
+    return mix(col, cloudCol, cloud * 0.9);
+}
+
+// ---------------------------------------------------------------- sea
+
+// Sum of sharp-crested waves, travelling mostly towards the shore with some
+// spread. Each wave drags the sample point a little, so small waves bunch on
+// the crests of big ones. Small waves fade with distance to avoid shimmer.
+// Returns height in [0, 1].
+float oceanWaves(vec2 p, float t, float dist) {
+    float height = 0.0;
+    float total = 0.0;
+    float amp = 1.0;
+    float k = 0.25;
+    for (int i = 0; i < WAVES; i++) {
+        float fi = float(i);
+        float angle = sin(fi * 2.4) * mix(0.25, 1.1, fi / float(WAVES));
+        vec2 dir = vec2(sin(angle), -cos(angle));
+        float phase = dot(dir, p) * k - t * sqrt(9.81 * k) + fi * 1.7;
+        float wave = exp(sin(phase) - 1.0);
+        float visible = exp(-dist * k * 0.004);
+        p += dir * wave * cos(phase) * amp * 0.35;
+        height += wave * amp * visible;
+        total += amp;
+        amp *= 0.78;
+        k *= 1.22;
+    }
+    return height / total;
+}
+
+vec3 seaNormal(vec2 p, float t, float dist, out float height) {
+    float e = 0.03 + dist * 0.002;
+    height = oceanWaves(p, t, dist);
+    float hx = oceanWaves(p + vec2(e, 0.0), t, dist);
+    float hz = oceanWaves(p + vec2(0.0, e), t, dist);
+    vec3 n = normalize(vec3((height - hx) * WAVE_HEIGHT, e, (height - hz) * WAVE_HEIGHT));
+    return normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.55 + 0.45 * exp(-dist * 0.003)));
+}
+
+// Bright webs of light that sunlight focuses onto a shallow sea floor.
+float caustics(vec2 p, float t) {
+    float a = gnoise(p * 2.2 + vec2(t * 0.35, t * 0.2));
+    float b = gnoise(p * 2.9 - vec2(t * 0.25, t * 0.3) + 3.1);
+    return pow(1.0 - abs(a + b), 9.0);
+}
+
+float fresnel(float cosTheta) {
+    return 0.02 + 0.98 * pow(1.0 - clamp(cosTheta, 0.0, 1.0), 5.0);
+}
+
+// Foam scatters light from the whole sky, so it stays bright when the sun is low.
+vec3 foamColor() {
+    vec3 light = ambientLight() * 1.6 + uSunCol * (0.25 + 0.5 * max(uSunDir.y, 0.0));
+    float luminance = dot(light, vec3(0.3, 0.6, 0.1));
+    return mix(vec3(luminance), light, 0.35) * 1.4;
+}
+
+// Lacy foam: clumps from noise, holes from drifting bubble cells.
+float foamTexture(vec2 p, float t) {
+    float clumps = smoothstep(-0.1, 0.5, fbm(p * 0.9 + vec2(0.0, t * 0.3)));
+    float bubbles = smoothstep(0.15, 0.55, cells(p * 4.0, t * 0.7));
+    return clumps * mix(1.0, bubbles, 0.7);
+}
+
+// 0..1: how far the current wave has washed up the beach at this x.
+float runup(float x, float t) {
+    float phase = t * 0.11 + (gnoise(vec2(x * 0.12, 3.7)) + 0.7) * 0.35;
+    float f = fract(phase);
+    float r = f < 0.25 ? smoothstep(0.0, 0.25, f) : 1.0 - smoothstep(0.25, 1.0, f);
+    return r * (0.7 + 0.5 * gnoise(vec2(x * 0.2, floor(phase) * 1.7)));
+}
+
+float shoreWobble(float x) {
+    return 0.5 * fbm(vec2(x * 0.5, 1.3));
+}
+
+// Where the water currently reaches up the beach.
+float waterLine(float x, float t) {
+    return SHORE - 0.8 - MAX_RUNUP * runup(x, t) + shoreWobble(x);
+}
+
+vec3 sandAlbedo(vec2 p, float dist);
+
+// One water surface for both the open sea and the thin sheet that washes up
+// the sand, so the two meet without a seam. depth is in metres; intoWater is
+// the distance (along z) past the current water line.
+vec3 shadeWater(vec3 p, vec3 rd, float dist, float depth, float intoWater, float t) {
+    float height;
+    vec3 n = seaNormal(p.xz, t, dist, height);
+    vec3 ripple = normalize(vec3(gnoise(p.xz * 3.0 + t) * 0.08, 1.0, gnoise(p.xz * 3.0 - t + 5.0) * 0.08));
+    n = normalize(mix(ripple, n, smoothstep(0.02, 0.6, depth)));
+    float cosView = max(dot(n, -rd), 0.0);
+    vec3 r = reflect(rd, n);
+    r.y = abs(r.y);
+
+    vec3 amb = ambientLight();
+    vec3 sunLight = uSunCol * max(uSunDir.y, 0.0);
+
+    // Light through the water: red is absorbed first, so shallow water turns
+    // turquoise over the sand and deep water settles into blue.
+    vec3 absorption = vec3(0.6, 0.16, 0.1);
+    float path = depth * (1.0 + 1.5 * (1.0 - cosView));
+    vec3 transmittance = exp(-absorption * path * 2.5);
+    vec3 scatter = vec3(0.0, 0.05, 0.11) * (amb * 1.5 + sunLight * 0.6);
+    vec2 refracted = p.xz + n.xz * depth * 2.0;
+    float causticStrength = 1.2 * smoothstep(0.02, 0.25, depth) * exp(-depth * 0.8);
+    vec3 seabed = sandAlbedo(refracted, dist) * 0.65 * (amb + sunLight * (1.0 + causticStrength * caustics(refracted, t)));
+    vec3 body = seabed * transmittance + scatter * (1.0 - transmittance);
+
+    // Sunlight shining through the thin tops of waves.
+    float backlit = pow(max(dot(rd, uSunDir), 0.0), 3.0) + 0.25;
+    body += vec3(0.02, 0.16, 0.12) * sunLight * backlit * smoothstep(0.45, 0.9, height) * smoothstep(0.1, 1.0, depth);
+
+    vec3 col = mix(body, sky(r), min(fresnel(cosView), 0.6));
+
+    // Sun highlight: sharp up close, broadening into a glitter path far away.
+    vec3 halfway = normalize(uSunDir - rd);
+    float shininess = mix(1800.0, 90.0, 1.0 - exp(-dist * 0.006));
+    float specular = pow(max(dot(n, halfway), 0.0), shininess) * (shininess + 8.0) / (8.0 * PI);
+    col += uSunCol * specular * 0.12 * sunAboveHorizon();
+
+    // Foam: on swell crests as they near the shore, in the whitewater where
+    // they collapse, and along the leading edge of the swash.
+    float fromShore = p.z - SHORE;
+    float breakZone = (1.0 - smoothstep(10.0, 40.0, fromShore)) * smoothstep(0.0, 3.0, fromShore);
+    float crest = smoothstep(0.55, 0.95, height);
+    float whitewater = (1.0 - smoothstep(0.0, 6.0, fromShore)) * smoothstep(0.6, 2.5, intoWater) * 0.7;
+    float leadingEdge = smoothstep(0.0, 0.25, intoWater) * (1.0 - smoothstep(0.4, 2.5, intoWater));
+    float foam = max(max(breakZone * crest, whitewater), leadingEdge * 1.3);
+    foam *= foamTexture(p.xz * vec2(1.2, 1.8), t);
+    return mix(col, foamColor(), clamp(foam, 0.0, 1.0) * exp(-dist * 0.012));
+}
+
+// ---------------------------------------------------------------- sand
+
+vec3 sandAlbedo(vec2 p, float dist) {
+    float near = exp(-dist * 0.2);
+    vec3 albedo = mix(vec3(0.62, 0.46, 0.27), vec3(0.8, 0.66, 0.45), fbm(p * 0.12) * 0.5 + 0.5);
+    albedo *= 1.0 + 0.16 * gnoise(p * 1.7) * exp(-dist * 0.05);
+
+    // Individual grains: dark minerals and bright quartz, only up close.
+    vec2 grain = floor(p * 90.0);
+    albedo = mix(albedo, albedo * 0.4, step(0.9, hash(grain)) * near);
+    albedo = mix(albedo, albedo * 1.35, step(0.95, hash(grain + 3.1)) * near * 0.8);
+    return albedo;
+}
+
+// Wind ripples that wander and fade in and out, plus fine bumps.
+float sandHeight(vec2 p) {
+    vec2 q = p + 0.9 * vec2(gnoise(p * 0.25), gnoise(p * 0.25 + 7.3));
+    float ripples = sin(q.y * 9.0 + q.x * 1.8) * smoothstep(-0.3, 0.5, gnoise(p * 0.15 + 2.0));
+    return 0.018 * ripples + 0.006 * gnoise(p * 7.0);
+}
+
+vec3 sandNormal(vec2 p, float dist, out float height) {
+    float near = exp(-dist * 0.08);
+    float e = 0.01 + dist * 0.003;
+    height = sandHeight(p);
+    float dx = (sandHeight(p + vec2(e, 0.0)) - height) / e;
+    float dz = (sandHeight(p + vec2(0.0, e)) - height) / e;
+    return normalize(vec3(-dx * near, 1.0, SLOPE - dz * near));
+}
+
+vec3 shadeSand(vec3 p, vec3 rd, float dist) {
+    vec3 amb = ambientLight();
+    float bump;
+    vec3 n = sandNormal(p.xz, dist, bump);
+    vec3 albedo = sandAlbedo(p.xz, dist);
+    float crest = smoothstep(-0.018, 0.018, bump);
+    albedo *= mix(0.82, 1.06, crest);   // darker, heavier grains settle in the troughs
+    float diffuse = max(dot(n, uSunDir), 0.0);
+    vec3 dry = albedo * (amb * (0.75 + 0.25 * crest) + uSunCol * diffuse);
+
+    // Grains catching the sun.
+    vec2 grain = floor(p.xz * 140.0);
+    vec3 facet = normalize(n + (vec3(hash2(grain), 0.5) - 0.5) * 0.6);
+    float glint = pow(max(dot(reflect(rd, facet), uSunDir), 0.0), 40.0);
+    dry += uSunCol * glint * step(0.985, hash(grain + 9.0)) * exp(-dist * 0.3) * sunAboveHorizon() * daylight();
+
+    // Wet sand is darker, richer and nearly mirror-like. The wet band ends at a
+    // faint line of foam residue left where the last big wave reached.
+    float wetLine = SHORE - 0.8 - MAX_RUNUP * 1.05 + shoreWobble(p.x);
+    float wet = smoothstep(wetLine - 0.6, wetLine + 0.2, p.z);
+    vec3 flatter = normalize(mix(n, vec3(0.0, 1.0, SLOPE), 0.7));
+    float fres = fresnel(dot(-rd, flatter));
+    vec3 wetSand = pow(albedo, vec3(1.25)) * 0.5 * (amb + uSunCol * diffuse) + sky(reflect(rd, flatter)) * fres * 0.7;
+    vec3 col = mix(dry, wetSand, wet);
+    float residue = (1.0 - smoothstep(0.0, 0.25, abs(p.z - wetLine - 0.1))) * smoothstep(0.1, 0.6, fbm(p.xz * 3.0));
+    return mix(col, foamColor() * 0.8, residue * 0.35);
+}
+
+// ---------------------------------------------------------------- main
+
+void main() {
+    vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+    float t = uTime;
+
+    vec3 ro = vec3(0.0, CAM_HEIGHT, 0.0);
+    vec3 rd = normalize(vec3(uv, 1.5));
+    float c = cos(PITCH);
+    float s = sin(PITCH);
+    rd = vec3(rd.x, rd.y * c - rd.z * s, rd.y * s + rd.z * c);
+
+    vec3 col;
+    if (rd.y >= 0.0) {
+        col = sky(rd);
+    } else {
+        // The swash is a sheet a few centimetres deep over the sand, which
+        // joins the open sea (offset by the same few centimetres) at the shore.
+        const float SWASH_DEPTH = 0.06;
+        float dist;
+        float tSand = -ro.y / (rd.y + SLOPE * rd.z);
+        vec3 onSand = ro + rd * tSand;
+        if (tSand > 0.0 && onSand.z < SHORE) {
+            dist = tSand;
+            float intoWater = onSand.z - waterLine(onSand.x, t);
+            if (intoWater < 0.0) {
+                col = shadeSand(onSand, rd, dist);
+            } else {
+                float depth = SWASH_DEPTH * smoothstep(0.0, 1.5, intoWater);
+                col = shadeWater(onSand, rd, dist, depth, intoWater, t);
+            }
+        } else {
+            dist = (SEA_LEVEL - ro.y) / rd.y;
+            vec3 onSea = ro + rd * dist;
+            float depth = SEA_LEVEL + SLOPE * onSea.z + SWASH_DEPTH;
+            col = shadeWater(onSea, rd, dist, depth, onSea.z - waterLine(onSea.x, t), t);
+        }
+        // Aerial haze, a little darker than the sky so the horizon stays crisp.
+        col = mix(col, uHorizon * 0.75, 1.0 - exp(-dist * 0.0006));
+    }
+
+    // ACES filmic curve (Narkowicz fit) for contrast and saturation.
+    col *= 0.8;
+    col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);
+    col = pow(col, vec3(1.0 / 2.2));
+    col += (hash(gl_FragCoord.xy + fract(t)) - 0.5) / 255.0;
+    gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+    // Lighting presets. Colors are linear RGB; sun elevation and azimuth are
+    // in degrees (azimuth 0 is straight out to sea).
+    var SCENES = {
+        night:  { el: 12, az: 8, sun: [0.11, 0.13, 0.18], zenith: [0.002, 0.004, 0.012], horizon: [0.014, 0.022, 0.045], stars: 1 },
+        dawn:   { el: -3, az: -25, sun: [0.45, 0.25, 0.28], zenith: [0.03, 0.05, 0.16], horizon: [0.55, 0.32, 0.32], stars: 0.2 },
+        day:    { el: 50, az: -35, sun: [1.6, 1.5, 1.35], zenith: [0.05, 0.2, 0.62], horizon: [0.45, 0.62, 0.85], stars: 0 },
+        golden: { el: 6, az: 15, sun: [2.2, 1.1, 0.4], zenith: [0.03, 0.07, 0.24], horizon: [1.1, 0.42, 0.12], stars: 0 },
+        dusk:   { el: -4, az: 10, sun: [0.5, 0.22, 0.2], zenith: [0.025, 0.035, 0.12], horizon: [0.6, 0.25, 0.2], stars: 0.25 }
+    };
+
+    // Local hour -> scene, blended linearly between neighbouring keyframes.
+    var TIMELINE = [
+        [0, 'night'], [5, 'night'], [6, 'dawn'], [7.5, 'golden'], [10, 'day'],
+        [16, 'day'], [18, 'golden'], [19.3, 'dusk'], [20.5, 'night'], [24, 'night']
+    ];
+
+    function lerp(a, b, k) { return a + (b - a) * k; }
+    function lerp3(a, b, k) { return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; }
+
+    function blend(a, b, k) {
+        return {
+            el: lerp(a.el, b.el, k),
+            az: lerp(a.az, b.az, k),
+            sun: lerp3(a.sun, b.sun, k),
+            zenith: lerp3(a.zenith, b.zenith, k),
+            horizon: lerp3(a.horizon, b.horizon, k),
+            stars: lerp(a.stars, b.stars, k)
+        };
+    }
+
+    function sceneForHour(hour) {
+        for (var i = 1; i < TIMELINE.length; i++) {
+            var start = TIMELINE[i - 1];
+            var end = TIMELINE[i];
+            if (hour <= end[0]) {
+                return blend(SCENES[start[1]], SCENES[end[1]], (hour - start[0]) / (end[0] - start[0]));
+            }
+        }
+        return SCENES.night;
+    }
+
+    function currentScene() {
+        var requested = new URLSearchParams(window.location.search).get('scene');
+        if (SCENES[requested]) return SCENES[requested];
+        var now = new Date();
+        return sceneForHour(now.getHours() + now.getMinutes() / 60);
+    }
+
+    function sunDirection(scene) {
+        var el = scene.el * Math.PI / 180;
+        var az = scene.az * Math.PI / 180;
+        return [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
+    }
+
+    function compile(type, source) {
+        var shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            throw new Error(gl.getShaderInfoLog(shader));
+        }
+        return shader;
+    }
+
+    var program = gl.createProgram();
+    try {
+        gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX_SHADER));
+        gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER));
+    } catch (error) {
+        console.warn('Beach background disabled:', error.message);
+        return;
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        console.warn('Beach background disabled:', gl.getProgramInfoLog(program));
+        return;
+    }
+    gl.useProgram(program);
+
+    // One triangle that covers the whole viewport.
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    var aPos = gl.getAttribLocation(program, 'aPos');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    var uniforms = {};
+    ['uRes', 'uTime', 'uSunDir', 'uSunCol', 'uZenith', 'uHorizon', 'uStars'].forEach(function (name) {
+        uniforms[name] = gl.getUniformLocation(program, name);
+    });
+
+    // Resolution is a fraction of CSS pixels x device pixel ratio. It starts
+    // at 75% and steps down if frames come in too slowly.
+    var MAX_SCALE = 1.25;
+    var MIN_SCALE = 0.35;
+    var MAX_WIDTH = 1600;
+    var resolution = 0.75;
+    var seconds = 0;
+
+    function render() {
+        gl.uniform1f(uniforms.uTime, seconds);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    // 0 at night, 1 in daylight; the stylesheet dims the paper with it.
+    function sceneLight(scene) {
+        var sun = 0.3 * scene.sun[0] + 0.6 * scene.sun[1] + 0.1 * scene.sun[2];
+        var sky = 0.3 * scene.horizon[0] + 0.6 * scene.horizon[1] + 0.1 * scene.horizon[2];
+        return Math.min(1, sun * Math.max(0, Math.sin(scene.el * Math.PI / 180)) + sky);
+    }
+
+    function applyScene() {
+        var scene = currentScene();
+        document.documentElement.style.setProperty('--scene-light', sceneLight(scene).toFixed(2));
+        gl.uniform3fv(uniforms.uSunDir, sunDirection(scene));
+        gl.uniform3fv(uniforms.uSunCol, scene.sun);
+        gl.uniform3fv(uniforms.uZenith, scene.zenith);
+        gl.uniform3fv(uniforms.uHorizon, scene.horizon);
+        gl.uniform1f(uniforms.uStars, scene.stars);
+        render();
+    }
+
+    function resize() {
+        var dpr = window.devicePixelRatio || 1;
+        var scale = Math.min(resolution * dpr, MAX_SCALE, MAX_WIDTH / window.innerWidth);
+        canvas.width = Math.round(window.innerWidth * scale);
+        canvas.height = Math.round(window.innerHeight * scale);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform2f(uniforms.uRes, canvas.width, canvas.height);
+        render();
+    }
+
+    applyScene();
+    resize();
+    canvas.classList.add('is-ready');
+    window.addEventListener('resize', resize);
+    setInterval(applyScene, 60 * 1000);
+
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (reduceMotion.matches) return;
+
+    var FRAME_INTERVAL = 1000 / 30;
+    var SLOW_FRAME = 1000 / 20;
+    var lastFrame = 0;
+    var slowFrames = 0;
+
+    function loop(now) {
+        requestAnimationFrame(loop);
+        var elapsed = now - lastFrame;
+        if (elapsed < FRAME_INTERVAL) return;
+
+        // Ignore long gaps (background tab, first frame); otherwise step the
+        // resolution down after a run of slow frames.
+        if (lastFrame && elapsed < 1000) {
+            slowFrames = elapsed > SLOW_FRAME ? slowFrames + 1 : 0;
+            if (slowFrames > 20 && resolution > MIN_SCALE) {
+                resolution = Math.max(MIN_SCALE, resolution * 0.8);
+                slowFrames = 0;
+                resize();
+            }
+        }
+        lastFrame = now;
+        seconds = now / 1000;
+        render();
+    }
+
+    requestAnimationFrame(loop);
+})();
