@@ -5,7 +5,8 @@
  * there are no images or video.
  *
  * - The light follows the visitor's local time (?scene=dawn|day|golden|dusk|night
- *   forces one) and reaches the page through --paper-light and --paper-shadow-x.
+ *   forces one) and reaches the page through --paper-light, --paper-shadow-x
+ *   and --sun-x.
  * - Time follows the wall clock, so the sea carries on seamlessly from page
  *   to page; the scene fades in only on the first page of a visit.
  * - The camera turns slightly with the pointer and tilts down as the page scrolls.
@@ -97,20 +98,28 @@ float fbm(vec2 p) {
     return sum;
 }
 
-// Distance to the nearest of a set of drifting points: cells for foam bubbles.
-float cells(vec2 p, float t) {
+// Distance to the nearest border between drifting cells (second-nearest
+// point minus nearest): thin strands along the borders make lacy foam.
+float cellEdge(vec2 p, float t) {
     vec2 i = floor(p);
     vec2 f = fract(p);
-    float nearest = 8.0;
+    float d1 = 8.0;
+    float d2 = 8.0;
     for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
             vec2 g = vec2(float(x), float(y));
-            vec2 o = 0.5 + 0.45 * sin(t + 6.2831 * hash2(i + g));
+            vec2 o = 0.5 + 0.4 * sin(t + 6.2831 * hash2(i + g));
             vec2 r = g + o - f;
-            nearest = min(nearest, dot(r, r));
+            float d = dot(r, r);
+            if (d < d1) {
+                d2 = d1;
+                d1 = d;
+            } else if (d < d2) {
+                d2 = d;
+            }
         }
     }
-    return sqrt(nearest);
+    return sqrt(d2) - sqrt(d1);
 }
 
 // ---------------------------------------------------------------- sky
@@ -130,7 +139,12 @@ float daylight() {
 
 vec3 sky(vec3 rd) {
     float y = max(rd.y, 0.0);
-    vec3 col = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.4, y), 0.6));
+    // When the sun is low, the horizon glows warm only on its side of the sky
+    // and turns cooler and paler away from it.
+    float lowSun = 1.0 - smoothstep(0.1, 0.5, uSunDir.y);
+    float sunward = dot(normalize(rd.xz + 1e-4), normalize(uSunDir.xz + 1e-4)) * 0.5 + 0.5;
+    vec3 horizon = mix(uHorizon, uHorizon * vec3(0.6, 0.8, 1.15), lowSun * (1.0 - sunward * sunward));
+    vec3 col = mix(horizon, uZenith, pow(smoothstep(0.0, 0.35, y), 0.5));
 
     float sd = max(dot(rd, uSunDir), 0.0);
     col += uSunCol * (0.12 * pow(sd, 8.0) + 0.35 * pow(sd, 90.0));
@@ -181,13 +195,130 @@ float oceanWaves(vec2 p, float t, float dist) {
     return height / total;
 }
 
-vec3 seaNormal(vec2 p, float t, float dist, out float height) {
+// ---------------------------------------------------------------- surf
+//
+// Sets of long-crested swell roll in towards the beach, one every
+// SURF_PERIOD seconds. Each steepens, curls white at its break point,
+// runs in as a bore of whitewater that leaves lacy foam behind it, and
+// washes up the sand as the swash (see runup), all on one clock.
+
+const float SURF_PERIOD = 9.0;
+const float SURF_SPEED = 3.0;           // m/s, shallow-water wave speed
+const float SURF_LENGTH = 27.0;         // SURF_PERIOD * SURF_SPEED
+
+// Crest lines run slightly oblique and uneven, so waves peel along the beach.
+float surfOffset(float x) {
+    return 0.07 * x + 3.0 * gnoise(vec2(x * 0.025, 4.2));
+}
+
+// Whole numbers are crests. It grows with time and with distance from
+// shore, so the crests travel in towards the beach.
+float surfPhase(vec2 p, float t) {
+    return (t * SURF_SPEED + p.y - SHORE + surfOffset(p.x)) / SURF_LENGTH;
+}
+
+// Waves come in sets: some bigger, some smaller.
+float waveSize(float n) {
+    return 0.6 + 0.8 * hash(vec2(n, 1.7));
+}
+
+// How far from the shore wave n breaks: bigger waves break further out.
+float breakDistance(float n, float x) {
+    return 6.0 + 10.0 * waveSize(n) + 6.0 * gnoise(vec2(x * 0.05, n * 1.3)) + 3.0 * gnoise(vec2(x * 0.13, n * 0.7 + 5.0));
+}
+
+// How hard wave n breaks along the beach: peaks that pour over in places,
+// gentler spilling in between.
+float breakStrength(float n, vec2 p) {
+    return smoothstep(-0.4, 0.3, gnoise(vec2(p.x * 0.07, n * 2.1) + vec2(0.0, p.y * 0.02)));
+}
+
+// Slope (-dh/dx, -dh/dz) of the incoming swell; height is 0..1 at the crest.
+vec2 swellSlope(vec2 p, float t, float dist, out float height) {
+    float psi = surfPhase(p, t);
+    float f = fract(psi);
+    float n = floor(psi + 0.5);         // the nearest crest
+    float fromShore = p.y - SHORE;
+    float brk = breakDistance(n, p.x);
+    // Low far out, building as it feels the bottom, then dropping once broken.
+    float amp = 0.45 * waveSize(n)
+        * (0.15 + 0.85 * (1.0 - smoothstep(brk, 90.0, fromShore)))
+        * mix(0.35, 1.0, smoothstep(brk - 6.0, brk, fromShore))
+        * exp(-dist * 0.012);          // far off, crests thinner than a pixel would alias into lines
+    float sharp = mix(1.5, 5.0, 1.0 - smoothstep(brk, brk + 40.0, fromShore));
+    float u = 6.2831 * f;
+    height = exp(sharp * (cos(u) - 1.0));
+    float dhdpsi = -sharp * 6.2831 * sin(u) * height;
+    dhdpsi *= dhdpsi > 0.0 ? 1.6 : 0.75;    // a steep face towards the shore, a gentle back
+    float dhdz = amp * dhdpsi / SURF_LENGTH;
+    return -vec2(0.07 * dhdz, dhdz);
+}
+
+// Foam density from breaking waves: a white wall at the curl and the bore's
+// front, then whitewater that thins out over the following seconds.
+float surfFoam(vec2 p, float t, float dist) {
+    if (p.y - SHORE > 40.0) return 0.0;     // no wave breaks this far out
+    float psi = surfPhase(p, t);
+    float f = fract(psi);
+    float n = floor(psi);               // the crest that passed here last
+    float fromShore = p.y - SHORE;
+    float brk = breakDistance(n, p.x);
+    float broken = (1.0 - smoothstep(brk - 3.0, brk + 1.0, fromShore)) * mix(0.45, 1.0, breakStrength(n, p));
+    float since = f * SURF_PERIOD;      // seconds since that crest passed
+    float whitewater = broken * (exp(-since / 1.1) + 0.25 * exp(-since / 3.5));
+    // The broken wave stands up as a wall of white water, which from the
+    // beach hides the flat sea just behind it: the further away, the deeper
+    // the strip it hides. It shrinks as the bore runs in.
+    float wallHeight = 0.4 * waveSize(n) * mix(0.35, 1.0, smoothstep(0.0, brk, fromShore));
+    float hidden = wallHeight * dist / CAM_HEIGHT;
+    float wall = broken * (1.0 - smoothstep(hidden * 0.6, hidden, since * SURF_SPEED));
+    whitewater = max(whitewater, wall * 1.4);
+    float next = breakDistance(n + 1.0, p.x);
+    float lip = mix(0.975, 0.95, breakStrength(n + 1.0, p));
+    float curl = smoothstep(lip, 1.0, f) * (1.0 - smoothstep(next, next + 4.0, fromShore))
+        * mix(0.3, 1.3, breakStrength(n + 1.0, p));
+    return max(whitewater, curl);
+}
+
+// Lacy foam: dense and opaque when fresh, thinning to a net of strands.
+// density 0..1+; returns coverage 0..1.
+float foamLace(vec2 p, float t, float density, float dist) {
+    if (density < 0.01) return 0.0;
+    vec2 q = vec2(p.x * 0.6, p.y);      // drawn out along the shore
+    // Warp the cells so the holes come in all shapes and sizes.
+    q += 0.8 * vec2(fbm(q * 0.45 + t * 0.03), fbm(q * 0.45 - t * 0.03 + 4.0));
+    q += 0.12 * vec2(gnoise(q * 3.0), gnoise(q * 3.0 + 9.0));     // wobbly, not straight, strands
+    float clump = fbm(q * 0.35 + vec2(0.0, t * 0.06)) * 0.5 + 0.5;
+    float d = density * mix(0.25, 1.5, clump * clump);
+    // Thinning foam breaks up into separate rafts and streaks rather than
+    // an even net; fresh foam stays whole.
+    d *= mix(smoothstep(0.38, 0.7, clump), 1.0, smoothstep(0.5, 1.0, density));
+    float far = smoothstep(5.0, 28.0, dist);
+    if (far >= 1.0) return min(d, 1.0) * 0.7;
+    // Big holes bounded by strands, and small bubble holes inside the strands.
+    float coarse = cellEdge(q * 1.6, t * 0.25);
+    float fine = cellEdge(q * 5.0 + 3.1, t * 0.4);
+    float edge = min(coarse, fine * 0.55 + 0.12 * (1.0 - d));
+    float width = d * 0.45;
+    float lace = (1.0 - smoothstep(width - 0.07, width + 0.07, edge)) * smoothstep(0.0, 0.2, d);
+    // Fresh foam is a solid white mass, softly mottled.
+    lace = mix(lace, 0.85 + 0.15 * clump, smoothstep(0.9, 1.4, d));
+    // Far away the strands are finer than a pixel: use their average cover.
+    return clamp(mix(lace, min(d, 1.0) * 0.7, far), 0.0, 1.0);
+}
+
+
+vec3 seaNormal(vec2 p, float t, float dist, out float swell) {
     float e = 0.03 + dist * 0.002;
-    height = oceanWaves(p, t, dist);
+    float height = oceanWaves(p, t, dist);
     float hx = oceanWaves(p + vec2(e, 0.0), t, dist);
     float hz = oceanWaves(p + vec2(0.0, e), t, dist);
-    vec3 n = normalize(vec3((height - hx) * WAVE_HEIGHT, e, (height - hz) * WAVE_HEIGHT));
-    return normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.55 + 0.45 * exp(-dist * 0.003)));
+    // Wind slicks: drifting patches where the chop calms and the sea goes glassy.
+    float calm = smoothstep(-0.3, 0.45, fbm(p * 0.012 + vec2(t * 0.004, 3.0)));
+    vec2 chop = vec2(height - hx, height - hz) * WAVE_HEIGHT / e * mix(1.0, 0.4, calm);
+    chop *= 0.55 + 0.45 * exp(-dist * 0.003);
+    vec2 slope = chop + swellSlope(p, t, dist, swell);
+    return normalize(vec3(slope.x, 1.0, slope.y));
 }
 
 // Bright webs of light that sunlight focuses onto a shallow sea floor.
@@ -208,19 +339,14 @@ vec3 foamColor() {
     return mix(vec3(luminance), light, 0.35) * 1.4;
 }
 
-// Lacy foam: clumps from noise, holes from drifting bubble cells.
-float foamTexture(vec2 p, float t) {
-    float clumps = smoothstep(-0.1, 0.5, fbm(p * 0.9 + vec2(0.0, t * 0.3)));
-    float bubbles = smoothstep(0.15, 0.55, cells(p * 4.0, t * 0.7));
-    return clumps * mix(1.0, bubbles, 0.7);
-}
-
-// 0..1: how far the current wave has washed up the beach at this x.
+// 0..1: how far the current wave has washed up the beach at this x. Each
+// bore reaches the shore when the surf phase there passes a whole number,
+// rushes up the sand, then slides back until the next one arrives.
 float runup(float x, float t) {
-    float phase = t * 0.11 + (gnoise(vec2(x * 0.12, 3.7)) + 0.7) * 0.35;
-    float f = fract(phase);
-    float r = f < 0.25 ? smoothstep(0.0, 0.25, f) : 1.0 - smoothstep(0.25, 1.0, f);
-    return r * (0.7 + 0.5 * gnoise(vec2(x * 0.2, floor(phase) * 1.7)));
+    float psi = (t * SURF_SPEED + surfOffset(x)) / SURF_LENGTH;
+    float f = fract(psi);
+    float r = f < 0.22 ? 1.0 - pow(1.0 - f / 0.22, 2.0) : 1.0 - smoothstep(0.22, 1.0, f);
+    return r * (0.45 + 0.4 * waveSize(floor(psi))) * (1.0 + 0.15 * gnoise(vec2(x * 0.3, floor(psi))));
 }
 
 float shoreWobble(float x) {
@@ -238,7 +364,7 @@ vec3 sandAlbedo(vec2 p, float dist);
 // the sand, so the two meet without a seam. depth is in metres; intoWater is
 // the distance (along z) past the current water line.
 vec3 shadeWater(vec3 p, vec3 rd, float dist, float depth, float intoWater, float t) {
-    float height;
+    float height;                       // swell, 0..1 at the crest
     vec3 n = seaNormal(p.xz, t, dist, height);
     vec3 ripple = normalize(vec3(gnoise(p.xz * 3.0 + t) * 0.08, 1.0, gnoise(p.xz * 3.0 - t + 5.0) * 0.08));
     n = normalize(mix(ripple, n, smoothstep(0.02, 0.6, depth)));
@@ -272,16 +398,14 @@ vec3 shadeWater(vec3 p, vec3 rd, float dist, float depth, float intoWater, float
     float specular = pow(max(dot(n, halfway), 0.0), shininess) * (shininess + 8.0) / (8.0 * PI);
     col += uSunCol * specular * 0.12 * sunAboveHorizon();
 
-    // Foam: on swell crests as they near the shore, in the whitewater where
-    // they collapse, and along the leading edge of the swash.
-    float fromShore = p.z - SHORE;
-    float breakZone = (1.0 - smoothstep(10.0, 40.0, fromShore)) * smoothstep(0.0, 3.0, fromShore);
-    float crest = smoothstep(0.55, 0.95, height);
-    float whitewater = (1.0 - smoothstep(0.0, 6.0, fromShore)) * smoothstep(0.6, 2.5, intoWater) * 0.7;
-    float leadingEdge = smoothstep(0.0, 0.25, intoWater) * (1.0 - smoothstep(0.4, 2.5, intoWater));
-    float foam = max(max(breakZone * crest, whitewater), leadingEdge * 1.3);
-    foam *= foamTexture(p.xz * vec2(1.2, 1.8), t);
-    return mix(col, foamColor(), clamp(foam, 0.0, 1.0) * exp(-dist * 0.012));
+    // Foam: where waves curl and break, the whitewater they leave behind,
+    // and the frothy leading edge of the swash.
+    float leadingEdge = smoothstep(0.0, 0.2, intoWater) * (1.0 - smoothstep(0.3, 1.8, intoWater));
+    float density = max(surfFoam(p.xz, t, dist), leadingEdge * 1.1);
+    float foam = foamLace(p.xz, t, density, dist) * exp(-dist * 0.008);
+    // Thick foam is brightest on top and slightly shaded in its folds.
+    float thick = smoothstep(0.3, 1.0, density);
+    return mix(col, foamColor() * mix(0.82, 1.0, thick), foam);
 }
 
 // ---------------------------------------------------------------- sand
@@ -401,7 +525,7 @@ void main() {
         night:  { el: 12, az: -22, sun: [0.11, 0.13, 0.18], zenith: [0.002, 0.004, 0.012], horizon: [0.014, 0.022, 0.045], stars: 1 },
         dawn:   { el: -3, az: -25, sun: [0.45, 0.25, 0.28], zenith: [0.03, 0.05, 0.16], horizon: [0.55, 0.32, 0.32], stars: 0.2 },
         day:    { el: 50, az: -35, sun: [1.6, 1.5, 1.35], zenith: [0.05, 0.2, 0.62], horizon: [0.45, 0.62, 0.85], stars: 0 },
-        golden: { el: 6, az: 22, sun: [2.2, 1.1, 0.4], zenith: [0.03, 0.07, 0.24], horizon: [1.1, 0.42, 0.12], stars: 0 },
+        golden: { el: 6, az: 22, sun: [2.2, 1.2, 0.5], zenith: [0.05, 0.14, 0.42], horizon: [0.95, 0.55, 0.25], stars: 0 },
         dusk:   { el: -4, az: 10, sun: [0.5, 0.22, 0.2], zenith: [0.025, 0.035, 0.12], horizon: [0.6, 0.25, 0.2], stars: 0.25 }
     };
 
@@ -544,11 +668,18 @@ void main() {
         return Math.round(-Math.sin(az) * Math.cos(el) / Math.sin(el + 0.35) * 10);
     }
 
+    // Which side of the view the sun or moon is on: -1 left to 1 right.
+    // The header's glass catches the light on that side.
+    function sunSide(scene) {
+        return Math.max(-1, Math.min(1, Math.sin(scene.az * Math.PI / 180) * 2.5));
+    }
+
     function applyScene() {
         var scene = currentScene();
         var root = document.documentElement.style;
         root.setProperty('--paper-light', paperLight(scene));
         root.setProperty('--paper-shadow-x', paperShadowX(scene) + 'px');
+        root.setProperty('--sun-x', sunSide(scene).toFixed(2));
         gl.uniform3fv(uniforms.uSunDir, sunDirection(scene));
         gl.uniform3fv(uniforms.uSunCol, scene.sun);
         gl.uniform3fv(uniforms.uZenith, scene.zenith);
