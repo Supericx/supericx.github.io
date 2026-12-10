@@ -3,7 +3,7 @@ layout: default
 ---
 <section class="portfolio">
     <h2>Current Project:</h2>
-    <ul>
+    <ul class="toc">
         {%- for website in site.data.websites %}
         <li><a href="{{ website.url }}">{{ website.name }}</a></li>
         {%- endfor %}
@@ -12,10 +12,12 @@ layout: default
 
 <section class="blog">
     <h2>Blog Posts:</h2>
-    <ul>
+    <ul class="toc">
         {%- for post in site.posts %}
         <li>
-            <time class="date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%B %-d, %Y' }}</time> - <a href="{{ post.url }}">{{ post.title }}</a>
+            <a href="{{ post.url }}">{{ post.title }}</a>
+            <span class="toc__leader" aria-hidden="true"></span>
+            <time class="date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%b %-d, %Y' }}</time>
         </li>
         {%- endfor %}
     </ul>

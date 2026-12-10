@@ -14,6 +14,7 @@
     --color-fg: #2b2621;   // warm ink
     --color-muted: #6f6a62;
     --color-grey: #e4ddd0;
+    --color-leader: #bdb3a2;
     --color-link: #1a0dab;
     --color-paper: #f6f1e7;
     --color-code-bg: #272727;
@@ -95,6 +96,7 @@ ul {
 }
 
 .page-title {
+    text-wrap: balance;
     font-size: calc(#{$font-base} * #{$font-scale} * #{$font-scale});
     font-weight: 700;
     margin-top: $space-lg;
@@ -138,20 +140,22 @@ ul {
     }
 }
 
-// A sheet of paper floating in front of the scene. Layers, top to bottom:
-// light falling from above, the scene's light color (set by beach.js, warm at
+// A sheet of letter paper floating in front of the scene. Background layers,
+// top to bottom: light falling from above, the slight bend of the sheet
+// (edges a touch darker), the scene's light color (set by beach.js: warm at
 // golden hour, cool and dim at night), embossed grain, and faint mottling.
 .paper {
     padding: $space-xl $space-lg;
-    border-radius: 2px;
+    border-radius: 3px;
     background-color: var(--color-paper);
     background-image:
         linear-gradient(172deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 35%, rgba(60, 45, 25, 0.05)),
+        linear-gradient(90deg, rgba(60, 45, 25, 0.05), rgba(60, 45, 25, 0) 7%, rgba(60, 45, 25, 0) 93%, rgba(60, 45, 25, 0.06)),
         linear-gradient(var(--paper-light, #fff), var(--paper-light, #fff)),
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeConvolveMatrix order='3' kernelMatrix='-1 -1 0 -1 0 1 0 1 1' bias='.5' edgeMode='wrap' preserveAlpha='true'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='.36' intercept='.82'/%3E%3CfeFuncG type='linear' slope='.42' intercept='.79'/%3E%3CfeFuncB type='linear' slope='.52' intercept='.74'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23g%29'/%3E%3C/svg%3E"),
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .46 0 0 0 0 .33 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23m%29'/%3E%3C/svg%3E");
-    background-size: 100% 100%, 100% 100%, 300px 300px, 640px 640px;
-    background-blend-mode: normal, multiply, multiply, normal;
+    background-size: 100% 100%, 100% 100%, 100% 100%, 300px 300px, 640px 640px;
+    background-blend-mode: normal, normal, multiply, multiply, normal;
     // Ink sits slightly into the paper rather than on top of it.
     text-shadow: 0 0 0.4px rgba(43, 38, 33, 0.35);
     // The edge catches light along the top; the drop shadow falls away from
@@ -164,37 +168,35 @@ ul {
         var(--paper-shadow-x, 0px) 22px 50px rgba(0, 0, 0, 0.2);
 }
 
-// The sheet holds the paper. Its bottom corners lift slightly, so their shadow
-// falls further; the shadows sit on .sheet (its own stacking context) so the
-// paper can be animated without the shadows painting over it.
+// The sheet holds the paper, set down slightly off square, with a second
+// sheet underneath peeking out. Both stay nearly square: on a long post any
+// visible rotation would slant every line and push the lower sheet far out. .sheet is its own stacking context, so the
+// sheet underneath (z-index: -1) stays behind the paper.
 .sheet {
     position: relative;
     isolation: isolate;
     view-transition-name: sheet;
 }
-.sheet::before,
-.sheet::after {
+.sheet::before {
     content: "";
     position: absolute;
     z-index: -1;
-    bottom: 16px;
-    width: 40%;
-    height: 30%;
-    max-height: 200px;
-    box-shadow: var(--paper-shadow-x, 0px) 16px 22px rgba(0, 0, 0, 0.32);
-}
-.sheet::before {
-    left: 14px;
-    transform: rotate(-2.5deg);
-}
-.sheet::after {
-    right: 14px;
-    transform: rotate(2.5deg);
+    inset: 0;
+    border-radius: 3px;
+    background: linear-gradient(172deg, #f1ebdf, #e6ddcc);
+    box-shadow: var(--paper-shadow-x, 0px) 10px 30px rgba(0, 0, 0, 0.18);
+    transform: translate(6px, 7px);
 }
 
 @media screen and (min-width: $bp-mobile) {
+    .sheet {
+        transform: rotate(-0.15deg);
+    }
+    // Letter proportions and roughly one-inch margins; content longer than a
+    // page simply makes the sheet taller.
     .paper {
-        padding: $space-2xl $space-2xl $space-xl;
+        aspect-ratio: 8.5 / 11;
+        padding: 4.5rem 5.25rem 4rem;
     }
 }
 
@@ -272,20 +274,24 @@ ul {
     font-size: calc(#{$font-base} * #{$font-scale});
     margin-bottom: $space-sm;
 }
-.portfolio li,
-.blog li {
-    padding: $space-sm 0;
+
+// Laid out like a table of contents: title, dotted leader, date.
+.toc li {
+    display: flex;
+    align-items: baseline;
+    gap: $space-sm;
+    padding: $space-xs 0;
 }
-.blog .date {
+.toc__leader {
+    flex: 1;
+    min-width: $space-lg;
+    border-bottom: 2px dotted var(--color-leader);
+    transform: translateY(-0.3em);
+}
+.toc .date {
     color: var(--color-muted);
     font-size: 0.9em;
-}
-
-@media screen and (min-width: $bp-mobile) {
-    .portfolio li,
-    .blog li {
-        padding: $space-xs $space-sm;
-    }
+    white-space: nowrap;
 }
 
 // ===================
@@ -321,12 +327,20 @@ ul {
     font-family: $font-serif;
     font-size: $font-prose;
     line-height: $line-height-prose;
+    hyphens: auto;
 }
-.prose p,
-.prose ul,
-.prose ol,
-.prose blockquote {
-    margin-bottom: 1.25em;
+// Set like a printed page: blocks are spaced, but consecutive paragraphs run
+// on with an indent instead of a blank line.
+.prose > * + * {
+    margin-top: 1.25em;
+}
+.prose p {
+    margin-bottom: 0;
+    text-wrap: pretty;
+}
+.prose p + p {
+    margin-top: 0;
+    text-indent: 1.5em;
 }
 .prose h1,
 .prose h2,
@@ -358,7 +372,6 @@ ul {
     border-left: 3px solid var(--color-grey);
 }
 .prose img {
-    margin: $space-sm 0;
     max-width: 100%;
 }
 .prose code {
@@ -370,7 +383,6 @@ ul {
     line-height: $line-height-tight;
 }
 .prose pre {
-    margin: $space-sm 0 $space-md;
     padding: $space-sm;
     border-radius: 3px;
     background: var(--color-code-bg);
