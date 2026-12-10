@@ -28,7 +28,8 @@
     <meta name="twitter:description" content="{{ page_description }}">
     {% if page.image %}<meta name="twitter:image" content="{{ page.image | absolute_url }}">{% endif %}
 
-    <link rel="icon" href="/assets/img/favicon.png">
+    <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/assets/img/favicon.png" type="image/png">
 
     <!-- Fonts: preconnect and async loading -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,9 +48,11 @@
     <div class="wrapper">
         {% include header.html %}
 
-        <main id="main-content" class="paper">
-            {{ content }}
-        </main>
+        <div class="sheet">
+            <main id="main-content" class="paper">
+                {{ content }}
+            </main>
+        </div>
     </div>
 
     <script src="/assets/js/beach.js?v={{ site.time | date: '%s' }}" defer></script>

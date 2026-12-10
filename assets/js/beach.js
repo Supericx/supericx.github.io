@@ -2,12 +2,16 @@
  * A procedurally rendered beach for the page background.
  *
  * One full-screen WebGL fragment shader draws the sky, sea, surf and sand;
- * there are no images or video. The light follows the visitor's local time
- * (or ?scene=dawn|day|golden|dusk|night) and tints the paper through
- * --paper-light; the camera turns slightly with the pointer. It caps at
- * 30 fps, lowers its resolution on slow devices, pauses in background tabs,
- * and draws a single still frame when the visitor prefers reduced motion. Without WebGL the CSS
- * gradient on <body> stays visible.
+ * there are no images or video.
+ *
+ * - The light follows the visitor's local time (?scene=dawn|day|golden|dusk|night
+ *   forces one) and reaches the page through --paper-light and --paper-shadow-x.
+ * - Time follows the wall clock, so the sea carries on seamlessly from page
+ *   to page; the scene fades in only on the first page of a visit.
+ * - The camera turns slightly with the pointer and tilts down as the page scrolls.
+ * - It caps at 30 fps, lowers its resolution on slow devices, pauses in
+ *   background tabs, and draws a single still frame when the visitor prefers
+ *   reduced motion. Without WebGL the CSS gradient on <html> stays visible.
  */
 (function () {
     'use strict';
@@ -408,6 +412,18 @@ void main() {
     ];
 
     function lerp(a, b, k) { return a + (b - a) * k; }
+
+    // True after the first page of a visit, so later pages show the scene at
+    // once instead of fading it in again. Storage may be unavailable.
+    function visitedBefore() {
+        try {
+            var seen = sessionStorage.getItem('beach-seen') === '1';
+            sessionStorage.setItem('beach-seen', '1');
+            return seen;
+        } catch (error) {
+            return false;
+        }
+    }
     function lerp3(a, b, k) { return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; }
 
     function blend(a, b, k) {
@@ -488,7 +504,13 @@ void main() {
     var MIN_SCALE = 0.35;
     var MAX_WIDTH = 1600;
     var resolution = 0.75;
-    var seconds = 0;
+    // Scene time follows the wall clock, so moving between pages doesn't
+    // restart the waves. It wraps hourly to stay precise as a 32-bit float.
+    function clock() {
+        return (Date.now() / 1000) % 3600;
+    }
+
+    var seconds = clock();
 
     var look = { x: 0, y: 0, targetX: 0, targetY: 0 };
 
@@ -514,9 +536,19 @@ void main() {
         return 'rgb(' + rgb.join(' ') + ')';
     }
 
+    // Horizontal shadow offset for the paper: away from the sun or moon, and
+    // longer when it is low.
+    function paperShadowX(scene) {
+        var az = scene.az * Math.PI / 180;
+        var el = Math.max(scene.el, 5) * Math.PI / 180;
+        return Math.round(-Math.sin(az) * Math.cos(el) / Math.sin(el + 0.35) * 10);
+    }
+
     function applyScene() {
         var scene = currentScene();
-        document.documentElement.style.setProperty('--paper-light', paperLight(scene));
+        var root = document.documentElement.style;
+        root.setProperty('--paper-light', paperLight(scene));
+        root.setProperty('--paper-shadow-x', paperShadowX(scene) + 'px');
         gl.uniform3fv(uniforms.uSunDir, sunDirection(scene));
         gl.uniform3fv(uniforms.uSunCol, scene.sun);
         gl.uniform3fv(uniforms.uZenith, scene.zenith);
@@ -537,7 +569,7 @@ void main() {
 
     applyScene();
     resize();
-    canvas.classList.add('is-ready');
+    if (!visitedBefore()) canvas.classList.add('is-arriving');
     window.addEventListener('resize', resize);
     setInterval(applyScene, 60 * 1000);
 
@@ -551,6 +583,13 @@ void main() {
         look.targetX = (event.clientX / window.innerWidth - 0.5) * LOOK_YAW;
         look.targetY = (0.5 - event.clientY / window.innerHeight) * LOOK_PITCH;
     });
+
+    // Reading down a long page tilts the view slightly down towards the sand.
+    var SCROLL_PITCH = 0.035;
+    function scrollPitch() {
+        var scrollable = document.documentElement.scrollHeight - window.innerHeight;
+        return scrollable > 0 ? (window.scrollY / scrollable) * SCROLL_PITCH : 0;
+    }
 
     var FRAME_INTERVAL = 1000 / 30;
     var SLOW_FRAME = 1000 / 20;
@@ -573,9 +612,9 @@ void main() {
             }
         }
         lastFrame = now;
-        seconds = now / 1000;
+        seconds = clock();
         look.x += (look.targetX - look.x) * 0.06;
-        look.y += (look.targetY - look.y) * 0.06;
+        look.y += (look.targetY - scrollPitch() - look.y) * 0.06;
         render();
     }
 

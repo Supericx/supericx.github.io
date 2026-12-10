@@ -11,7 +11,7 @@
 // The page is paper over a live scene, so text colors are fixed to the paper
 // rather than switching with the system color scheme.
 :root {
-    --color-fg: #272727;
+    --color-fg: #2b2621;   // warm ink
     --color-muted: #6f6a62;
     --color-grey: #e4ddd0;
     --color-link: #1a0dab;
@@ -67,6 +67,10 @@ ul {
     list-style: none;
 }
 
+::selection {
+    background: rgba(255, 214, 64, 0.55);
+}
+
 // ===================
 // UTILITIES
 // ===================
@@ -108,11 +112,14 @@ ul {
     width: 100%;
     height: 100%;
     z-index: -1;
-    opacity: 0;
-    transition: opacity 1.2s ease;
+    view-transition-name: scene;
 }
-.scene.is-ready {
-    opacity: 1;
+.scene.is-arriving {
+    animation: fade-in 1.2s ease both;
+}
+
+@keyframes fade-in {
+    from { opacity: 0; }
 }
 
 .wrapper {
@@ -135,7 +142,6 @@ ul {
 // light falling from above, the scene's light color (set by beach.js, warm at
 // golden hour, cool and dim at night), embossed grain, and faint mottling.
 .paper {
-    position: relative;
     padding: $space-xl $space-lg;
     border-radius: 2px;
     background-color: var(--color-paper);
@@ -146,15 +152,28 @@ ul {
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .46 0 0 0 0 .33 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23m%29'/%3E%3C/svg%3E");
     background-size: 100% 100%, 100% 100%, 300px 300px, 640px 640px;
     background-blend-mode: normal, multiply, multiply, normal;
+    // Ink sits slightly into the paper rather than on top of it.
+    text-shadow: 0 0 0.4px rgba(43, 38, 33, 0.35);
+    // The edge catches light along the top; the drop shadow falls away from
+    // the sun or moon (beach.js sets --paper-shadow-x).
     box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.7),
+        inset 0 -1px 0 rgba(60, 45, 25, 0.06),
         0 1px 1px rgba(0, 0, 0, 0.1),
-        0 4px 10px rgba(0, 0, 0, 0.1),
-        0 22px 50px rgba(0, 0, 0, 0.2);
+        calc(var(--paper-shadow-x, 0px) * 0.3) 4px 10px rgba(0, 0, 0, 0.1),
+        var(--paper-shadow-x, 0px) 22px 50px rgba(0, 0, 0, 0.2);
 }
 
-// The bottom corners lift slightly off the page, so their shadow falls further.
-.paper::before,
-.paper::after {
+// The sheet holds the paper. Its bottom corners lift slightly, so their shadow
+// falls further; the shadows sit on .sheet (its own stacking context) so the
+// paper can be animated without the shadows painting over it.
+.sheet {
+    position: relative;
+    isolation: isolate;
+    view-transition-name: sheet;
+}
+.sheet::before,
+.sheet::after {
     content: "";
     position: absolute;
     z-index: -1;
@@ -162,13 +181,13 @@ ul {
     width: 40%;
     height: 30%;
     max-height: 200px;
-    box-shadow: 0 16px 22px rgba(0, 0, 0, 0.32);
+    box-shadow: var(--paper-shadow-x, 0px) 16px 22px rgba(0, 0, 0, 0.32);
 }
-.paper::before {
+.sheet::before {
     left: 14px;
     transform: rotate(-2.5deg);
 }
-.paper::after {
+.sheet::after {
     right: 14px;
     transform: rotate(2.5deg);
 }
@@ -416,4 +435,43 @@ ul {
 }
 .project-card li {
     padding: $space-xs 0;
+}
+
+// ===================
+// PAGE TRANSITIONS
+// ===================
+
+// Moving between pages keeps the sea in place and swaps the sheet of paper:
+// the old one lifts away and the new one settles in.
+@view-transition {
+    navigation: auto;
+}
+
+::view-transition-old(sheet) {
+    animation: sheet-out 0.3s ease-in both;
+}
+::view-transition-new(sheet) {
+    animation: sheet-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes sheet-out {
+    to {
+        opacity: 0;
+        transform: translateY(-24px) rotate(0.4deg);
+    }
+}
+@keyframes sheet-in {
+    from {
+        opacity: 0;
+        transform: translateY(18px) rotate(-0.3deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scene.is-arriving,
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none;
+    }
 }
