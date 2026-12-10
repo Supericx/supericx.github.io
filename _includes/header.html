@@ -7,7 +7,7 @@
     <nav aria-label="Main navigation">
         <ul>
             {%- for item in site.data.navigation %}
-            <li><a href="{{ item.url }}">{{ item.title }}</a></li>
+            <li><a href="{{ item.url }}"{% if item.url == page.url %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
             {%- endfor %}
         </ul>
     </nav>

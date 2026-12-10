@@ -1,6 +1,7 @@
 ---
 layout: post
 title: The Foundation Problem
+redirect_from: /The-AI-Readiness-Illusion/
 description: Why 95% of enterprise AI projects fail, and why the fix has nothing to do with better models.
 ---
 

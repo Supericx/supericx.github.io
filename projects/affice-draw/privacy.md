@@ -6,6 +6,7 @@ permalink: /projects/affice-draw/privacy/
 ---
 
 [简体中文](#zh) · Effective November 30, 2026
+{: .page-meta}
 
 Lei Zhang develops Affice Draw. You can write and draw without an Affice Draw account. The app has no advertising, analytics SDKs, or developer-operated server for your notes. The developer does not sell your data or use it to track you across apps or websites.
 

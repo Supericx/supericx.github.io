@@ -13,8 +13,11 @@
 :root {
     --color-fg: #2b2621;   // warm ink
     --color-muted: #6f6a62;
-    --color-grey: #e4ddd0;
-    --color-leader: #bdb3a2;
+    // Rules and fills are translucent ink, so they take on the paper's light
+    // (fixed beiges vanished on the dim night paper).
+    --color-grey: rgba(60, 45, 25, 0.1);
+    --color-rule: rgba(43, 38, 33, 0.22);
+    --color-leader: rgba(43, 38, 33, 0.32);
     --color-link: #1a0dab;
     --color-paper: #f6f1e7;
     --color-code-bg: #272727;
@@ -78,15 +81,16 @@ ul {
 
 .skip-link {
     position: absolute;
-    top: -40px;
+    top: 0;
     left: 0;
+    transform: translateY(-100%);
     background: var(--color-fg);
     color: var(--color-paper);
     padding: $space-sm $space-md;
     z-index: 100;
 }
 .skip-link:focus {
-    top: 0;
+    transform: none;
 }
 
 .back-link {
@@ -168,10 +172,12 @@ ul {
         var(--paper-shadow-x, 0px) 22px 50px rgba(0, 0, 0, 0.2);
 }
 
-// The sheet holds the paper, set down slightly off square, with a second
-// sheet underneath peeking out. Both stay nearly square: on a long post any
-// visible rotation would slant every line and push the lower sheet far out. .sheet is its own stacking context, so the
-// sheet underneath (z-index: -1) stays behind the paper.
+// The sheet holds the paper, with a second sheet underneath peeking out. The
+// paper itself stays square (rotating a sheet thousands of pixels tall shifts
+// its bottom sideways); only the sheet underneath is set down slightly askew,
+// pivoting at its top so it fans out a little more further down the page.
+// .sheet is its own stacking context, so the sheet underneath (z-index: -1)
+// stays behind the paper.
 .sheet {
     position: relative;
     isolation: isolate;
@@ -189,8 +195,9 @@ ul {
 }
 
 @media screen and (min-width: $bp-mobile) {
-    .sheet {
-        transform: rotate(-0.15deg);
+    .sheet::before {
+        transform-origin: top center;
+        transform: translate(6px, 7px) rotate(-0.15deg);
     }
     // Letter proportions and roughly one-inch margins; content longer than a
     // page simply makes the sheet taller.
@@ -234,6 +241,11 @@ ul {
 .header li {
     display: inline;
     padding-right: $space-md;
+}
+.header a[aria-current="page"] {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
 }
 
 @media screen and (min-width: $bp-mobile) {
@@ -279,6 +291,7 @@ ul {
 .toc li {
     display: flex;
     align-items: baseline;
+    align-items: last baseline;
     gap: $space-sm;
     padding: $space-xs 0;
 }
@@ -300,10 +313,13 @@ ul {
 
 .post__title {
     text-decoration: underline;
+    text-decoration-thickness: 0.08em;
+    text-underline-offset: 0.18em;
 }
 .post__date {
     display: block;
-    font-style: italic;
+    color: var(--color-muted);
+    font-size: 0.9em;
     margin-bottom: $space-md;
 }
 
@@ -323,11 +339,22 @@ ul {
 // ===================
 
 .prose {
-    padding-top: $space-xl;
+    padding-top: $space-md;
     font-family: $font-serif;
-    font-size: $font-prose;
+    font-size: 1.0625rem;
     line-height: $line-height-prose;
     hyphens: auto;
+    // Only break longer words, and not on several lines in a row; narrow
+    // screens otherwise hyphenate almost every other line.
+    hyphenate-limit-chars: 7 3 3;
+    -webkit-hyphenate-limit-before: 3;
+    -webkit-hyphenate-limit-after: 3;
+    -webkit-hyphenate-limit-lines: 2;
+}
+@media screen and (min-width: $bp-mobile) {
+    .prose {
+        font-size: $font-prose;
+    }
 }
 // Set like a printed page: blocks are spaced, but consecutive paragraphs run
 // on with an indent instead of a blank line.
@@ -341,6 +368,22 @@ ul {
 .prose p + p {
     margin-top: 0;
     text-indent: 1.5em;
+}
+// Chinese paragraphs are indented two characters.
+.prose p:lang(zh) + p:lang(zh) {
+    text-indent: 2em;
+}
+// A line of links or facts above the text (language, effective date) is not
+// the first paragraph: set it in the site's monospace and don't let the
+// paragraph after it run on.
+.prose .page-meta {
+    font-family: $font-mono;
+    font-size: 0.85em;
+    color: var(--color-muted);
+}
+.prose .page-meta + p {
+    margin-top: 1.25em;
+    text-indent: 0;
 }
 .prose h1,
 .prose h2,
@@ -369,7 +412,7 @@ ul {
 }
 .prose blockquote {
     padding-left: $space-md;
-    border-left: 3px solid var(--color-grey);
+    border-left: 3px solid var(--color-rule);
 }
 .prose img {
     max-width: 100%;
@@ -405,7 +448,6 @@ ul {
 .about__content h2,
 .about__content h3 {
     font-size: calc(#{$font-base} * #{$font-scale});
-    font-style: italic;
     margin-top: $space-xl;
     margin-bottom: $space-sm;
 }
@@ -415,25 +457,24 @@ ul {
 // ===================
 
 .projects__section {
+    margin-top: $space-lg;
     margin-bottom: $space-xl;
 }
 .projects__section h2 {
     font-size: calc(#{$font-base} * #{$font-scale});
-    font-weight: 700;
     margin-bottom: $space-md;
-    border-bottom: 1px solid var(--color-grey);
-    padding-bottom: $space-xs;
 }
 .project-card {
-    margin-bottom: $space-xl;
+    margin-bottom: $space-lg;
     padding-bottom: $space-md;
-    border-bottom: 1px dashed var(--color-grey);
+    border-bottom: 1px dashed var(--color-rule);
 }
 .project-card:last-child {
+    margin-bottom: 0;
     border-bottom: none;
 }
 .project-card h3 {
-    font-size: calc(#{$font-base} * #{$font-scale});
+    font-size: calc(#{$font-base} * 1.125);
     font-weight: 700;
     margin-bottom: $space-sm;
 }

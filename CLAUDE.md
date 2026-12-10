@@ -27,6 +27,7 @@ bundle exec jekyll build
 - **About page**: `me/index.md`
 - **Navigation**: `_data/navigation.yml`
 - **Homepage "Current Project" links**: `_data/websites.yml`
+- **Renamed posts**: keep the old address working with `redirect_from:` in the front matter (jekyll-redirect-from)
 - **Archived posts**: `_posts/archive/` (excluded from build via `_config.yml`)
 
 ### Layouts
@@ -42,7 +43,7 @@ Modern meets retro: a live, photoreal beach behind frosted glass and paper.
 - `assets/js/beach.js` - The background. One WebGL fragment shader draws sky, sea, surf and sand procedurally (no images or video) onto `<canvas class="scene">`. Lighting follows the visitor's local time; `?scene=dawn|day|golden|dusk|night` forces one. Time follows the wall clock so the sea continues seamlessly between pages. The camera turns slightly with the pointer and tilts down as the page scrolls. Caps at 30 fps, lowers resolution on slow devices, renders one still frame under `prefers-reduced-motion`. Without WebGL the CSS gradient on `<html>` shows instead.
 - beach.js sets two variables on `<html>`: `--paper-light` (the color of the light on the paper: warm at golden hour, cool and dim at night) and `--paper-shadow-x` (the paper's shadow falls away from the sun or moon).
 - The header is a frosted-glass bar (`backdrop-filter`).
-- `<div class="sheet">` wraps `<main class="paper">`. The paper has embossed grain (SVG `feConvolveMatrix` with `edgeMode="wrap"`, so the tile repeats without seams), faint mottling, a top-light gradient, the scene's light color multiplied in, and warm ink. On wider screens the paper has letter proportions (`aspect-ratio: 8.5 / 11`, growing with content) and about one-inch margins, and the sheet sits 0.15° off square (keep it tiny: long posts are thousands of pixels tall). `.sheet` is its own stacking context; its `::before` is a second sheet peeking out underneath.
+- `<div class="sheet">` wraps `<main class="paper">`. The paper has embossed grain (SVG `feConvolveMatrix` with `edgeMode="wrap"`, so the tile repeats without seams), faint mottling, a top-light gradient, the scene's light color multiplied in, and warm ink. On wider screens the paper has letter proportions (`aspect-ratio: 8.5 / 11`, growing with content) and about one-inch margins, and the paper stays square. `.sheet` is its own stacking context; its `::before` is a second sheet peeking out underneath, turned 0.15° about its top edge (keep it tiny: long posts are thousands of pixels tall, so the angle grows into a visible offset at the bottom).
 - Long-form prose is set like a printed page: consecutive paragraphs are indented with no blank line between them, with hyphenation and `text-wrap: pretty`. The homepage lists are laid out like a table of contents (title, dotted leader, date).
 - Page changes use cross-document view transitions: the scene stays, the old sheet lifts away and the new one settles in.
 - `assets/img/favicon.svg` is a sun on the horizon; `favicon.png` is the fallback.

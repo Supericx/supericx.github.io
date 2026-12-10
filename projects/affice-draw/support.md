@@ -6,6 +6,7 @@ permalink: /projects/affice-draw/support/
 ---
 
 [简体中文](#zh) · [Privacy policy](/projects/affice-draw/privacy/)
+{: .page-meta}
 
 For help with Affice Draw, to report a bug, or to suggest a feature, email **Lei Zhang** at [supericzl@gmail.com](mailto:supericzl@gmail.com?subject=Affice%20Draw%20Support). For a bug report, include your device, app and system versions, and the steps that led to the problem. Please leave out private notes and GitHub tokens.
 

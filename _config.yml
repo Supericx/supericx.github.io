@@ -8,6 +8,7 @@ timezone: Asia/Shanghai
 # Plugins
 plugins:
   - jekyll-sitemap
+  - jekyll-redirect-from
 
 
 # Permalinks
