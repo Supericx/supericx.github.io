@@ -71,6 +71,11 @@ ul {
     list-style: none;
 }
 
+// Author display rules (like .header li) would otherwise override [hidden].
+[hidden] {
+    display: none !important;
+}
+
 ::selection {
     background: rgba(255, 214, 64, 0.55);
 }
@@ -208,23 +213,19 @@ ul {
 }
 
 // ===================
-// HEADER (frosted glass)
+// GLASS (header, scene panel, zen dock)
 // ===================
 
 // A pane of smoked, frosted glass rather than a tinted panel. It dims and
 // slightly mutes what's behind it (boosting saturation is what makes glass
 // look like candy-colored plastic) instead of painting a color over it,
-// and its edges do the
-// work: a hairline rim that catches the light on the sun's side (beach.js
-// sets --sun-x, -1 left to 1 right), a fainter bounce along the opposite
-// edge, a little depth inside, and a fine grain so the surface isn't
-// perfectly smooth.
-.header {
+// and its edges do the work: a hairline rim that catches the light on the
+// sun's side (beach.js sets --sun-x, -1 left to 1 right), a fainter bounce
+// along the opposite edge, a little depth inside, and a fine grain so the
+// surface isn't perfectly smooth.
+%glass {
     position: relative;
     isolation: isolate;
-    margin-bottom: $space-lg;
-    padding: $space-sm $space-lg;
-    border-radius: 1.25rem;
     background:
         radial-gradient(120% 160% at calc(50% + var(--sun-x, -0.4) * 40%) -30%, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 70%),
         rgba(8, 12, 18, 0.16);
@@ -241,8 +242,8 @@ ul {
     text-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.22);
 }
 // The rim: a 1px ring whose brightness follows the light around the edge.
-.header::before,
-.header::after {
+%glass::before,
+%glass::after {
     content: "";
     position: absolute;
     z-index: -1;
@@ -250,7 +251,7 @@ ul {
     border-radius: inherit;
     pointer-events: none;
 }
-.header::before {
+%glass::before {
     padding: 1px;
     background: linear-gradient(calc(180deg + var(--sun-x, -0.4) * 30deg),
         rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.12) 30%,
@@ -260,10 +261,27 @@ ul {
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 // Frosting grain.
-.header::after {
+%glass::after {
     opacity: 0.35;
     mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+// Without backdrop blur the glass would be hard to read; make it more opaque.
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    %glass {
+        background: rgba(20, 30, 45, 0.6);
+    }
+}
+
+// ===================
+// HEADER
+// ===================
+
+.header {
+    @extend %glass;
+    margin-bottom: $space-lg;
+    padding: $space-sm $space-lg;
+    border-radius: 1.25rem;
 }
 .header a {
     color: inherit;
@@ -302,10 +320,174 @@ ul {
     }
 }
 
-// Without backdrop blur the glass would be hard to read; make it more opaque.
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .header {
-        background: rgba(20, 30, 45, 0.6);
+// ===================
+// SCENE PANEL & ZEN MODE (assets/js/controls.js)
+// ===================
+
+.scene-button {
+    display: inline-flex;
+    vertical-align: middle;
+    margin: -6px -6px -6px 0;
+    padding: 6px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+.scene-button:hover,
+.scene-button[aria-expanded="true"] {
+    background: rgba(255, 255, 255, 0.14);
+}
+.scene-button svg {
+    filter: drop-shadow(0 0.5px 1px rgba(0, 0, 0, 0.22));
+}
+
+// Shared by the panel and the dock: plain monospace words, the chosen one
+// underlined like the current page in the header.
+.scene-panel button,
+.zen-dock button {
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-shadow: inherit;
+    cursor: pointer;
+    opacity: 0.82;
+    transition: opacity 0.2s ease;
+}
+.scene-panel button:hover,
+.zen-dock button:hover,
+.scene-panel button[aria-pressed="true"],
+.zen-dock button[aria-pressed="true"] {
+    opacity: 1;
+}
+.scene-panel button[aria-pressed="true"],
+.zen-dock [data-scene][aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+}
+.scene-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-xs $space-md;
+}
+
+// A popover in the top layer; controls.js hangs it under the sun button.
+.scene-panel {
+    @extend %glass;
+    position: fixed;
+    inset: auto;
+    width: min(19rem, calc(100vw - 2rem));
+    margin: 0;
+    padding: $space-md $space-lg;
+    border: 0;
+    border-radius: 1.25rem;
+    font-family: $font-mono;
+    font-size: 0.95rem;
+    line-height: $line-height-base;
+    // It hangs over the light paper, so it needs more smoke than the header.
+    background-color: rgba(14, 18, 26, 0.5);
+    -webkit-backdrop-filter: blur(24px) saturate(115%) brightness(0.7);
+    backdrop-filter: blur(24px) saturate(115%) brightness(0.7);
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    transform-origin: top right;
+    transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+        overlay 0.28s allow-discrete, display 0.28s allow-discrete;
+}
+.scene-panel:popover-open {
+    opacity: 1;
+    transform: none;
+}
+@starting-style {
+    .scene-panel:popover-open {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.98);
+    }
+}
+.scene-panel__label {
+    margin-bottom: $space-xs;
+    opacity: 0.7;
+}
+.scene-panel__row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: $space-md;
+    padding-top: $space-sm;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+// Zen mode: the header rises away and the paper sinks, leaving the beach.
+.header,
+.sheet {
+    transition: opacity 0.7s ease, transform 0.9s cubic-bezier(0.3, 0.6, 0.2, 1), visibility 0s linear 0s;
+}
+html.zen {
+    overflow: hidden;
+}
+html.zen .header,
+html.zen .sheet {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.7s ease, transform 0.9s cubic-bezier(0.4, 0, 0.6, 1), visibility 0s linear 0.9s;
+}
+html.zen .header {
+    transform: translateY(-24px);
+}
+html.zen .sheet {
+    transform: translateY(48px) scale(0.98);
+}
+
+.zen-dock {
+    @extend %glass;
+    position: fixed;
+    z-index: 10;
+    left: 50%;
+    bottom: max(1.5rem, env(safe-area-inset-bottom));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: $space-xs $space-lg;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    padding: $space-sm $space-lg;
+    border-radius: 999px;
+    font-family: $font-mono;
+    font-size: 0.9rem;
+    visibility: hidden;
+    opacity: 0;
+    transform: translate(-50%, 12px);
+    transition: opacity 0.6s ease, transform 0.6s ease, visibility 0s linear 0.6s;
+}
+.zen-dock:focus {
+    outline: none;
+}
+html.zen .zen-dock {
+    visibility: visible;
+    opacity: 1;
+    transform: translate(-50%, 0);
+    transition-delay: 0.5s, 0.5s, 0s;
+}
+// When the pointer rests, the dock and the cursor fade away.
+html.zen-idle .zen-dock {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+    transition-delay: 0s;
+    transition-duration: 1.2s;
+}
+html.zen-idle,
+html.zen-idle * {
+    cursor: none;
+}
+@media screen and (max-width: $bp-mobile) {
+    .zen-dock {
+        border-radius: 1.25rem;
     }
 }
 
@@ -533,29 +715,104 @@ ul {
 // PAGE TRANSITIONS
 // ===================
 
-// Moving between pages keeps the sea in place and swaps the sheet of paper:
-// the old one lifts away and the new one settles in.
+// Moving between pages keeps the sea and the header in place and handles the
+// paper like a stack of real sheets. Following a link, the top sheet is
+// picked up and slid off to the left, uncovering the next page, which
+// settles as the weight comes off it. Going back lays the earlier sheet
+// down on top again. The script in default.html renames the old page's
+// sheet to sheet-out so the two sheets move independently, and marks back
+// navigations with the "back" transition type.
 @view-transition {
     navigation: auto;
 }
 
-::view-transition-old(sheet) {
-    animation: sheet-out 0.3s ease-in both;
-}
-::view-transition-new(sheet) {
-    animation: sheet-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+.header {
+    view-transition-name: header;
 }
 
-@keyframes sheet-out {
-    to {
-        opacity: 0;
-        transform: translateY(-24px) rotate(0.4deg);
+$sheet-move: 0.62s;
+
+::view-transition-group(sheet-out),
+::view-transition-group(sheet) {
+    animation-duration: $sheet-move;
+}
+::view-transition-image-pair(sheet-out),
+::view-transition-image-pair(sheet) {
+    isolation: auto;
+}
+::view-transition-old(sheet-out),
+::view-transition-new(sheet) {
+    mix-blend-mode: normal;
+}
+
+// Forward: the old sheet on top lifts away; the new one waits beneath.
+::view-transition-group(sheet-out) {
+    z-index: 2;
+}
+::view-transition-group(sheet) {
+    z-index: 1;
+}
+::view-transition-old(sheet-out) {
+    animation: sheet-lift-away $sheet-move cubic-bezier(0.45, 0, 0.7, 0.35) both;
+}
+::view-transition-new(sheet) {
+    animation: sheet-uncover $sheet-move cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+
+// Back: the earlier sheet slides back on top; the current one sinks beneath.
+html:active-view-transition-type(back) {
+    &::view-transition-group(sheet) {
+        z-index: 2;
+    }
+    &::view-transition-group(sheet-out) {
+        z-index: 1;
+    }
+    &::view-transition-new(sheet) {
+        animation: sheet-lay-down $sheet-move cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    }
+    &::view-transition-old(sheet-out) {
+        animation: sheet-cover $sheet-move ease-out both;
     }
 }
-@keyframes sheet-in {
+
+@keyframes sheet-lift-away {
+    0% {
+        transform: none;
+    }
+    18% {
+        // picked up: a touch larger, the corner lifting first
+        transform: translate(-0.4%, -6px) rotate(-0.4deg) scale(1.012);
+    }
+    100% {
+        transform: translate(-115vw, -3vh) rotate(-5deg) scale(1.02);
+    }
+}
+@keyframes sheet-uncover {
     from {
+        transform: translateY(5px) scale(0.988);
+        filter: brightness(0.94);
+    }
+}
+@keyframes sheet-lay-down {
+    0% {
+        transform: translate(-115vw, -3vh) rotate(-5deg) scale(1.02);
+    }
+    80% {
+        transform: translate(0.3%, -4px) rotate(0.2deg) scale(1.008);
+    }
+    100% {
+        transform: none;
+    }
+}
+// Whatever of a longer sheet sticks out below the new one fades at the end.
+@keyframes sheet-cover {
+    85% {
+        opacity: 1;
+    }
+    100% {
+        transform: translateY(5px) scale(0.988);
+        filter: brightness(0.94);
         opacity: 0;
-        transform: translateY(18px) rotate(-0.3deg);
     }
 }
 
@@ -565,5 +822,17 @@ ul {
     ::view-transition-old(*),
     ::view-transition-new(*) {
         animation: none;
+    }
+    // Zen mode and the panel still fade, but nothing moves.
+    html.zen .header,
+    html.zen .sheet,
+    .zen-dock,
+    html.zen .zen-dock,
+    .scene-panel {
+        transform: none;
+    }
+    .zen-dock,
+    html.zen .zen-dock {
+        transform: translateX(-50%);
     }
 }

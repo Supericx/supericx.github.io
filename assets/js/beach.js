@@ -4,12 +4,14 @@
  * One full-screen WebGL fragment shader draws the sky, sea, surf and sand;
  * there are no images or video.
  *
- * - The light follows the visitor's local time (?scene=dawn|day|golden|dusk|night
- *   forces one) and reaches the page through --paper-light, --paper-shadow-x
- *   and --sun-x.
+ * - The light follows the visitor's local time, or the scene they picked
+ *   (window.Beach.setScene, remembered in localStorage; ?scene=dawn|day|
+ *   golden|dusk|night forces one), and changes gradually. It reaches the page
+ *   through --paper-light, --paper-shadow-x and --sun-x.
  * - Time follows the wall clock, so the sea carries on seamlessly from page
  *   to page; the scene fades in only on the first page of a visit.
- * - The camera turns slightly with the pointer and tilts down as the page scrolls.
+ * - The camera turns slightly with the pointer and tilts down as the page
+ *   scrolls (not in zen mode). Its angle carries over to the next page.
  * - It caps at 30 fps, lowers its resolution on slow devices, pauses in
  *   background tabs, and draws a single still frame when the visitor prefers
  *   reduced motion. Without WebGL the CSS gradient on <html> stays visible.
@@ -207,8 +209,10 @@ const float SURF_SPEED = 3.0;           // m/s, shallow-water wave speed
 const float SURF_LENGTH = 27.0;         // SURF_PERIOD * SURF_SPEED
 
 // Crest lines run slightly oblique and uneven, so waves peel along the beach.
+// It is exactly 0 at x = 0 (gradient noise is 0 on whole-number points), so
+// surf-sound.js can time the waves straight ahead from the clock alone.
 float surfOffset(float x) {
-    return 0.07 * x + 3.0 * gnoise(vec2(x * 0.025, 4.2));
+    return 0.07 * x + 3.0 * gnoise(vec2(x * 0.025, 4.0));
 }
 
 // Whole numbers are crests. It grows with time and with distance from
@@ -572,11 +576,37 @@ void main() {
         return SCENES.night;
     }
 
-    function currentScene() {
+    // The visitor's choice: 'auto' follows their local time.
+    var CHOICES = ['auto', 'dawn', 'day', 'golden', 'dusk', 'night'];
+    var choice = (function () {
         var requested = new URLSearchParams(window.location.search).get('scene');
-        if (SCENES[requested]) return SCENES[requested];
+        if (SCENES[requested]) return requested;
+        try {
+            var saved = localStorage.getItem('beach-scene');
+            if (CHOICES.indexOf(saved) >= 0) return saved;
+        } catch (error) { /* storage unavailable */ }
+        return 'auto';
+    })();
+
+    function chosenScene() {
+        if (SCENES[choice]) return SCENES[choice];
         var now = new Date();
         return sceneForHour(now.getHours() + now.getMinutes() / 60);
+    }
+
+    // A new choice fades in over a few seconds, like the light changing.
+    var BLEND_MS = 2500;
+    var shown = null;
+    var fading = null;              // { from, start } while a change is under way
+
+    function currentScene() {
+        var target = chosenScene();
+        if (!fading) return target;
+        var k = Math.min(1, (performance.now() - fading.start) / BLEND_MS);
+        var eased = k * k * (3 - 2 * k);
+        var scene = blend(fading.from, target, eased);
+        if (k >= 1) fading = null;
+        return scene;
     }
 
     function sunDirection(scene) {
@@ -676,6 +706,7 @@ void main() {
 
     function applyScene() {
         var scene = currentScene();
+        shown = scene;
         var root = document.documentElement.style;
         root.setProperty('--paper-light', paperLight(scene));
         root.setProperty('--paper-shadow-x', paperShadowX(scene) + 'px');
@@ -698,14 +729,53 @@ void main() {
         render();
     }
 
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    function setScene(name) {
+        if (CHOICES.indexOf(name) < 0 || name === choice) return;
+        choice = name;
+        try {
+            localStorage.setItem('beach-scene', name);
+        } catch (error) { /* storage unavailable */ }
+        // A ?scene= in the address would override the choice on reload.
+        var url = new URL(window.location.href);
+        if (url.searchParams.has('scene')) {
+            url.searchParams.delete('scene');
+            history.replaceState(history.state, '', url);
+        }
+        fading = reduceMotion.matches ? null : { from: shown, start: performance.now() };
+        applyScene();
+        document.dispatchEvent(new CustomEvent('beach:scene', { detail: name }));
+    }
+
+    window.Beach = {
+        choices: CHOICES,
+        scene: function () { return choice; },
+        setScene: setScene
+    };
+
     applyScene();
     resize();
     if (!visitedBefore()) canvas.classList.add('is-arriving');
     window.addEventListener('resize', resize);
     setInterval(applyScene, 60 * 1000);
 
-    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (reduceMotion.matches) return;
+
+    // Carry the camera's angle over to the next page, so it eases from there
+    // instead of jumping.
+    try {
+        var saved = JSON.parse(sessionStorage.getItem('beach-look'));
+        if (saved) {
+            look.x = saved.x;
+            look.y = saved.y;
+        }
+    } catch (error) { /* storage unavailable */ }
+    window.addEventListener('pagehide', function () {
+        try {
+            sessionStorage.setItem('beach-look', JSON.stringify({ x: look.x, y: look.y }));
+        } catch (error) { /* storage unavailable */ }
+    });
 
     // Turn the camera slightly towards the pointer, as if looking through a window.
     var LOOK_YAW = 0.03;
@@ -718,6 +788,7 @@ void main() {
     // Reading down a long page tilts the view slightly down towards the sand.
     var SCROLL_PITCH = 0.035;
     function scrollPitch() {
+        if (document.documentElement.classList.contains('zen')) return 0;
         var scrollable = document.documentElement.scrollHeight - window.innerHeight;
         return scrollable > 0 ? (window.scrollY / scrollable) * SCROLL_PITCH : 0;
     }
@@ -744,6 +815,7 @@ void main() {
         }
         lastFrame = now;
         seconds = clock();
+        if (fading) applyScene();
         look.x += (look.targetX - look.x) * 0.06;
         look.y += (look.targetY - scrollPitch() - look.y) * 0.06;
         render();

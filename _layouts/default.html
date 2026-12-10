@@ -39,6 +39,32 @@
 
     <!-- Stylesheet with cache busting -->
     <link rel="stylesheet" href="/assets/css/main.css?v={{ site.time | date: '%s' }}">
+
+    <!-- Page transitions (see PAGE TRANSITIONS in main.scss). Runs before the
+         first render so the new page can mark a back navigation in time. -->
+    <script>
+        addEventListener('pageswap', function (event) {
+            var sheet = document.querySelector('.sheet');
+            if (event.viewTransition && sheet) sheet.style.viewTransitionName = 'sheet-out';
+        });
+        addEventListener('pagereveal', function (event) {
+            var sheet = document.querySelector('.sheet');
+            if (sheet) sheet.style.viewTransitionName = '';   // restored from the back/forward cache
+            if (!event.viewTransition) return;
+            // A transition the browser skips (say, after a back/forward cache
+            // restore) rejects this promise; that's expected.
+            event.viewTransition.ready.catch(function () {});
+            var activation = window.navigation && navigation.activation;
+            if (activation && activation.navigationType === 'traverse'
+                && activation.from && activation.entry.index < activation.from.index) {
+                event.viewTransition.types.add('back');
+            }
+        });
+    </script>
+    <!-- Start fetching a page when the pointer rests on its link. -->
+    <script type="speculationrules">
+        { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
+    </script>
 </head>
 
 <body>
@@ -55,7 +81,11 @@
         </div>
     </div>
 
+    {% include scene-controls.html %}
+
     <script src="/assets/js/beach.js?v={{ site.time | date: '%s' }}" defer></script>
+    <script src="/assets/js/surf-sound.js?v={{ site.time | date: '%s' }}" defer></script>
+    <script src="/assets/js/controls.js?v={{ site.time | date: '%s' }}" defer></script>
 </body>
 
 </html>
