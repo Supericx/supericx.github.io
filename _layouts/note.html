@@ -1,0 +1,22 @@
+---
+layout: default
+---
+<article class="note">
+    {%- include back-link.html url="/notes/" label="notes" %}
+    <h1 class="note__date"><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%B %-d, %Y' }}</time></h1>
+
+    <div class="prose note__text">
+        {{ content }}
+    </div>
+
+    {%- if page.previous or page.next %}
+    <nav class="post-nav note__nav" aria-label="More notes">
+        {%- if page.previous %}
+        <a class="post-nav__prev" href="{{ page.previous.url }}">← older</a>
+        {%- endif %}
+        {%- if page.next %}
+        <a class="post-nav__next" href="{{ page.next.url }}">newer →</a>
+        {%- endif %}
+    </nav>
+    {%- endif %}
+</article>

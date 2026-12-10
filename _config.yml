@@ -15,6 +15,21 @@ plugins:
 permalink: /:title/
 
 
+# Notes: short posts, one dated Markdown file each in _notes/
+# (2026-12-11-some-slug.md, with an empty front matter block).
+collections:
+  notes:
+    output: true
+    permalink: /notes/:name/
+
+defaults:
+  - scope:
+      path: ""
+      type: notes
+    values:
+      layout: note
+
+
 # File management
 exclude:
   - README.md

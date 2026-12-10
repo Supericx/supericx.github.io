@@ -23,6 +23,7 @@ bundle exec jekyll build
 
 ### Content
 - **Blog posts**: `_posts/YYYY-MM-DD-title.md` (requires `layout: post` and `title` in front matter)
+- **Notes** (short posts): `_notes/YYYY-MM-DD-slug.md`, a collection with `layout: note` set by default, so a note needs only an empty front matter block (`---` twice) and its text; no title. The homepage lists the latest five as a journal (`_includes/notes-list.html`; past 90 words a note shows its first paragraph and "more"), `/notes/` (`notes.html`) lists them all, and each note's page is an index card (`.sheet--card`: smaller, 5:3, blue rules on the text's line height, red line under the date). The page title is taken from the note's first words.
 - **Projects page**: `projects.html`, data in `_data/projects.yml`
 - **About page**: `me/index.md`
 - **Navigation**: `_data/navigation.yml`

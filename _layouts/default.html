@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     {%- assign page_title = page.title | default: site.name | escape %}
+    {%- if page.collection == "notes" %}
+    {%- assign page_title = page.excerpt | strip_html | strip_newlines | truncate: 60 | escape %}
+    {%- endif %}
     {%- assign page_description = page.description | default: page.excerpt | default: site.description | strip_html | strip_newlines | truncate: 160 | escape %}
 
     <title>{% if page.title %}{{ page_title }} | {{ site.name }}{% else %}{{ page_title }}{% endif %}</title>
@@ -74,7 +77,8 @@
     <div class="wrapper">
         {% include header.html %}
 
-        <div class="sheet">
+        {%- comment %} A note is set on an index card instead of a full sheet. {% endcomment %}
+        <div class="sheet{% if page.layout == 'note' %} sheet--card{% endif %}">
             <main id="main-content" class="paper">
                 {{ content }}
             </main>

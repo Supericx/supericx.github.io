@@ -10,6 +10,17 @@ layout: default
     </ul>
 </section>
 
+{%- assign notes = site.notes | sort: "date" | reverse %}
+{%- if notes.size > 0 %}
+<section class="notes">
+    <h2>Notes:</h2>
+    {% include notes-list.html notes=notes limit=5 %}
+    {%- if notes.size > 5 %}
+    <p class="notes__all"><a href="/notes/">all notes →</a></p>
+    {%- endif %}
+</section>
+{%- endif %}
+
 <section class="blog">
     <h2>Blog Posts:</h2>
     <ul class="toc">

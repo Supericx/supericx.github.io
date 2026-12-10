@@ -1,0 +1,15 @@
+---
+layout: default
+title: Notes
+permalink: /notes/
+---
+<article>
+    {%- include back-link.html %}
+    <h1 class="page-title">Notes:</h1>
+    {%- assign notes = site.notes | sort: "date" | reverse %}
+    {%- if notes.size > 0 %}
+    {% include notes-list.html notes=notes %}
+    {%- else %}
+    <p>Nothing here yet.</p>
+    {%- endif %}
+</article>

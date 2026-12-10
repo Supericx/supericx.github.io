@@ -1,0 +1,22 @@
+{%- comment -%}
+Notes as a journal: the date on the left (linking to the note's own page),
+the thought on the right. A long note shows its first paragraph and a link.
+Parameters: notes (the notes to show, newest first), limit (optional).
+{%- endcomment -%}
+{%- assign limit = include.limit | default: 1000 -%}
+<ul class="journal">
+    {%- for note in include.notes limit: limit %}
+    {%- assign words = note.content | strip_html | number_of_words %}
+    <li class="journal__entry">
+        <a class="journal__date" href="{{ note.url }}"><time datetime="{{ note.date | date_to_xmlschema }}">{{ note.date | date: '%b %-d, %Y' }}</time></a>
+        <div class="journal__text">
+            {%- if words > 90 %}
+            {{ note.excerpt }}
+            <p><a href="{{ note.url }}">more →</a></p>
+            {%- else %}
+            {{ note.content }}
+            {%- endif %}
+        </div>
+    </li>
+    {%- endfor %}
+</ul>
