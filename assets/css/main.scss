@@ -577,6 +577,11 @@ html.zen-idle * {
 .journal__text a {
     text-decoration: underline;
 }
+.notes__follow {
+    margin-bottom: $space-md;
+    color: var(--color-muted);
+    font-size: 0.9em;
+}
 .notes__all {
     margin-top: $space-sm;
     font-size: 0.9em;
@@ -605,7 +610,7 @@ html.zen-idle * {
 // (.prose.note__text: these must win over the general .prose rules below.)
 .prose.note__text {
     padding-top: 0;
-    margin-top: 0.4em;
+    margin-top: 0.9em;
     // One rule per line of text: the gradient repeats at the line height.
     background-image: repeating-linear-gradient(transparent 0, transparent calc(#{$line-height-prose}em - 1px),
         rgba(70, 110, 190, 0.2) calc(#{$line-height-prose}em - 1px), rgba(70, 110, 190, 0.2) #{$line-height-prose}em);
@@ -619,9 +624,28 @@ html.zen-idle * {
 .prose.note__text > * + * {
     margin-top: 0;
 }
-.note__nav {
+// Older, share, newer.
+.note__footer {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: baseline;
     margin-top: $space-lg;
     font-size: 0.9em;
+}
+.note__footer > :last-child {
+    text-align: right;
+}
+.share-button {
+    padding: 2px 10px;
+    border: 1px solid var(--color-rule);
+    border-radius: 999px;
+    background: none;
+    color: var(--color-link);
+    font: inherit;
+    cursor: pointer;
+}
+.share-button:hover {
+    border-color: var(--color-link);
 }
 @media screen and (min-width: $bp-mobile) {
     .sheet--card .paper {

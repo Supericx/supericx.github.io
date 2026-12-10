@@ -1,0 +1,26 @@
+---
+layout: null
+permalink: /notes/feed.xml
+sitemap: false
+---
+<?xml version="1.0" encoding="utf-8"?>
+{%- comment %} Atom feed of the notes. A note has no title, so its first words stand in. {% endcomment %}
+{%- assign notes = site.notes | sort: "date" | reverse %}
+<feed xmlns="http://www.w3.org/2005/Atom">
+    <title>{{ site.name | xml_escape }}: notes</title>
+    <link href="{{ '/notes/feed.xml' | absolute_url }}" rel="self"/>
+    <link href="{{ '/notes/' | absolute_url }}"/>
+    <id>{{ '/notes/' | absolute_url }}</id>
+    <updated>{{ notes.first.date | default: site.time | date_to_xmlschema }}</updated>
+    <author><name>{{ site.name | xml_escape }}</name></author>
+    {%- for note in notes limit: 50 %}
+    <entry>
+        <title>{{ note.excerpt | strip_html | normalize_whitespace | truncate: 80 | xml_escape }}</title>
+        <link href="{{ note.url | absolute_url }}"/>
+        <id>{{ note.url | absolute_url }}</id>
+        <published>{{ note.date | date_to_xmlschema }}</published>
+        <updated>{{ note.date | date_to_xmlschema }}</updated>
+        <content type="html">{{ note.content | xml_escape }}</content>
+    </entry>
+    {%- endfor %}
+</feed>

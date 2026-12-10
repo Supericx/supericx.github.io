@@ -1,0 +1,27 @@
+---
+layout: null
+permalink: /feed.xml
+sitemap: false
+---
+<?xml version="1.0" encoding="utf-8"?>
+{%- comment %} Atom feed of the blog posts. Notes have their own: notes/feed.xml. {% endcomment %}
+<feed xmlns="http://www.w3.org/2005/Atom">
+    <title>{{ site.name | xml_escape }}</title>
+    <subtitle>{{ site.description | xml_escape }}</subtitle>
+    <link href="{{ '/feed.xml' | absolute_url }}" rel="self"/>
+    <link href="{{ '/' | absolute_url }}"/>
+    <id>{{ '/' | absolute_url }}</id>
+    <updated>{{ site.posts.first.date | default: site.time | date_to_xmlschema }}</updated>
+    <author><name>{{ site.name | xml_escape }}</name></author>
+    {%- for post in site.posts limit: 20 %}
+    <entry>
+        <title>{{ post.title | xml_escape }}</title>
+        <link href="{{ post.url | absolute_url }}"/>
+        <id>{{ post.url | absolute_url }}</id>
+        <published>{{ post.date | date_to_xmlschema }}</published>
+        <updated>{{ post.date | date_to_xmlschema }}</updated>
+        <summary>{{ post.description | default: post.excerpt | strip_html | normalize_whitespace | xml_escape }}</summary>
+        <content type="html">{{ post.content | xml_escape }}</content>
+    </entry>
+    {%- endfor %}
+</feed>

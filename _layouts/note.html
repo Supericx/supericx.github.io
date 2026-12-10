@@ -9,14 +9,19 @@ layout: default
         {{ content }}
     </div>
 
-    {%- if page.previous or page.next %}
-    <nav class="post-nav note__nav" aria-label="More notes">
-        {%- if page.previous %}
-        <a class="post-nav__prev" href="{{ page.previous.url }}">← older</a>
-        {%- endif %}
-        {%- if page.next %}
-        <a class="post-nav__next" href="{{ page.next.url }}">newer →</a>
-        {%- endif %}
-    </nav>
-    {%- endif %}
+    <footer class="note__footer">
+        <span>
+            {%- if page.previous %}<a href="{{ page.previous.url }}">← older</a>{% endif -%}
+        </span>
+        {%- comment %} Shown by assets/js/share.js where the browser can share or copy. {% endcomment %}
+        <button type="button" class="share-button" hidden aria-live="polite"
+            data-share-url="{{ page.url | absolute_url }}"
+            data-share-title="A note by {{ site.name | escape }}"
+            data-share-text="{{ page.excerpt | strip_html | strip_newlines | truncate: 200 | escape }}">share</button>
+        <span>
+            {%- if page.next %}<a href="{{ page.next.url }}">newer →</a>{% endif -%}
+        </span>
+    </footer>
 </article>
+
+<script src="/assets/js/share.js?v={{ site.time | date: '%s' }}" defer></script>

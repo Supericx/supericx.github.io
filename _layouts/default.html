@@ -17,19 +17,31 @@
     <!-- Canonical URL -->
     <link rel="canonical" href="{{ page.url | absolute_url }}">
 
+    <!-- Link previews: a page's own image, or the beach-and-card picture -->
+    {%- assign share_image = page.image | default: "/assets/img/share.jpg" | absolute_url %}
+
     <!-- Open Graph -->
     <meta property="og:title" content="{{ page_title }}">
     <meta property="og:description" content="{{ page_description }}">
     <meta property="og:url" content="{{ page.url | absolute_url }}">
     <meta property="og:site_name" content="{{ site.name }}">
-    <meta property="og:type" content="{% if page.layout == 'post' %}article{% else %}website{% endif %}">
-    {% if page.image %}<meta property="og:image" content="{{ page.image | absolute_url }}">{% endif %}
+    <meta property="og:type" content="{% if page.layout == 'post' or page.layout == 'note' %}article{% else %}website{% endif %}">
+    <meta property="og:image" content="{{ share_image }}">
+    {%- unless page.image %}
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ site.name }}, essays and notes, on an index card at the beach">
+    {%- endunless %}
 
     <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ page_title }}">
     <meta name="twitter:description" content="{{ page_description }}">
-    {% if page.image %}<meta name="twitter:image" content="{{ page.image | absolute_url }}">{% endif %}
+    <meta name="twitter:image" content="{{ share_image }}">
+
+    <!-- Feeds -->
+    <link rel="alternate" type="application/atom+xml" title="{{ site.name }}: posts" href="{{ '/feed.xml' | absolute_url }}">
+    <link rel="alternate" type="application/atom+xml" title="{{ site.name }}: notes" href="{{ '/notes/feed.xml' | absolute_url }}">
 
     <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/assets/img/favicon.png" type="image/png">
