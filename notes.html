@@ -6,7 +6,7 @@ permalink: /notes/
 <article>
     {%- include back-link.html %}
     <h1 class="page-title">Notes:</h1>
-    <p class="notes__follow">Follow along: <a href="/notes/feed.xml">notes feed</a></p>
+    <p class="page-follow">Follow along: <a href="/notes/feed.xml">notes feed</a></p>
     {%- assign notes = site.notes | sort: "date" | reverse %}
     {%- if notes.size > 0 %}
     {% include notes-list.html notes=notes %}

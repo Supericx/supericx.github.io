@@ -292,6 +292,25 @@ ul {
     letter-spacing: -0.02em;
     margin-bottom: 0;
 }
+.header__title a {
+    text-decoration: none;
+}
+// On phones the menu has a line to itself, so the sun button sits in the
+// top-right corner beside the name instead of wrapping onto a line alone.
+@media screen and (max-width: $bp-mobile) {
+    .header li.scene-button-item {
+        position: absolute;
+        top: $space-sm;
+        right: $space-md;
+        padding: 0;
+    }
+    .header__title {
+        padding-right: 2.5rem;
+    }
+    .header nav li {
+        padding-right: 0.6rem;
+    }
+}
 .header ul {
     margin-top: $space-xs;
 }
@@ -299,7 +318,9 @@ ul {
     display: inline;
     padding-right: $space-md;
 }
-.header a[aria-current="page"] {
+// The page you're on, or the section it belongs to (any post, any note).
+// The site name links home and isn't underlined.
+.header nav a[aria-current] {
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 0.3em;
@@ -499,17 +520,56 @@ html.zen-idle * {
 // HOMEPAGE
 // ===================
 
-.portfolio,
-.blog {
-    padding-bottom: $space-lg;
+// The homepage is a front page: the current project, then the latest few
+// posts and notes, each with a way through to all of them.
+.home-section + .home-section {
+    margin-top: $space-xl;
 }
-.blog {
-    padding-bottom: 0;
-}
-.portfolio h2,
-.blog h2 {
+.home-section h2 {
     font-size: calc(#{$font-base} * #{$font-scale});
     margin-bottom: $space-sm;
+}
+// A section's heading with its "all ... →" link at the far end.
+.section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: $space-md;
+    margin-bottom: $space-sm;
+}
+.section-head h2 {
+    margin-bottom: 0;
+}
+.section-head a {
+    font-size: 0.9em;
+    white-space: nowrap;
+}
+
+// /posts/: every post, by year, each with its one-line summary.
+.archive-year {
+    margin-top: $space-xl;
+}
+.archive-year h2 {
+    margin-bottom: $space-xs;
+    color: var(--color-muted);
+    font-size: 1rem;
+}
+.toc .toc__entry {
+    display: block;
+}
+.toc__row {
+    display: flex;
+    align-items: baseline;
+    align-items: last baseline;
+    gap: $space-sm;
+}
+.toc__summary {
+    margin: 2px 0 $space-xs;
+    color: var(--color-muted);
+    font-family: $font-serif;
+    font-size: 0.95rem;
+    line-height: $line-height-tight;
+    text-wrap: pretty;
 }
 
 // Laid out like a table of contents: title, dotted leader, date.
@@ -534,13 +594,6 @@ html.zen-idle * {
 
 // Notes on the homepage and /notes/: a journal, the date in the margin
 // and the thought beside it in the reading serif.
-.notes {
-    padding-bottom: $space-lg;
-}
-.notes h2 {
-    font-size: calc(#{$font-base} * #{$font-scale});
-    margin-bottom: $space-sm;
-}
 .journal__entry {
     display: grid;
     grid-template-columns: 7.5rem 1fr;
@@ -577,13 +630,10 @@ html.zen-idle * {
 .journal__text a {
     text-decoration: underline;
 }
-.notes__follow {
+// "Follow along: … feed" under the title of /posts/ and /notes/.
+.page-follow {
     margin-bottom: $space-md;
     color: var(--color-muted);
-    font-size: 0.9em;
-}
-.notes__all {
-    margin-top: $space-sm;
     font-size: 0.9em;
 }
 @media screen and (max-width: $bp-mobile) {

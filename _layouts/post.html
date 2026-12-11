@@ -2,7 +2,7 @@
 layout: default
 ---
 <article>
-    {%- include back-link.html %}
+    {%- include back-link.html url="/posts/" label="posts" %}
     <h1 class="page-title post__title">{{ page.title }}</h1>
     <time class="post__date" datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%B %-d, %Y' }}</time>
 

@@ -1,5 +1,13 @@
-- title: home
-  url: /
+# The site name in the header links home, so there is no "home" item.
+# section: a page counts as in this item's section if its layout matches
+# (it is then marked as current in the menu).
+- title: posts
+  url: /posts/
+  section: post
+
+- title: notes
+  url: /notes/
+  section: note
 
 - title: about
   url: /me/

@@ -1,13 +1,19 @@
 <header class="header">
     {%- if page.url == "/" %}
-    <h1 class="header__title">{{ site.name }}</h1>
+    <h1 class="header__title"><a href="/" aria-current="page">{{ site.name }}</a></h1>
     {%- else %}
-    <p class="header__title">{{ site.name }}</p>
+    <p class="header__title"><a href="/">{{ site.name }}</a></p>
     {%- endif %}
     <nav aria-label="Main navigation">
         <ul>
             {%- for item in site.data.navigation %}
-            <li><a href="{{ item.url }}"{% if item.url == page.url %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
+            {%- if item.url == page.url %}
+            <li><a href="{{ item.url }}" aria-current="page">{{ item.title }}</a></li>
+            {%- elsif item.section and item.section == page.layout %}
+            <li><a href="{{ item.url }}" aria-current="true">{{ item.title }}</a></li>
+            {%- else %}
+            <li><a href="{{ item.url }}">{{ item.title }}</a></li>
+            {%- endif %}
             {%- endfor %}
             <li class="scene-button-item" hidden>
                 <button type="button" class="scene-button" popovertarget="scene-panel" aria-label="Scene, sound and zen mode">

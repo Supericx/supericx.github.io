@@ -1,7 +1,11 @@
 ---
 layout: default
 ---
-<section class="portfolio">
+{%- comment -%}
+The front page: the current project, then the latest three posts and the
+latest three notes, each with a link to all of them.
+{%- endcomment -%}
+<section class="home-section">
     <h2>Current Project:</h2>
     <ul class="toc">
         {%- for website in site.data.websites %}
@@ -10,26 +14,21 @@ layout: default
     </ul>
 </section>
 
+<section class="home-section" aria-labelledby="home-posts">
+    <div class="section-head">
+        <h2 id="home-posts">Posts:</h2>
+        <a href="/posts/">all posts →</a>
+    </div>
+    {% include post-list.html posts=site.posts limit=3 %}
+</section>
+
 {%- assign notes = site.notes | sort: "date" | reverse %}
 {%- if notes.size > 0 %}
-<section class="notes">
-    <h2>Notes:</h2>
-    {% include notes-list.html notes=notes limit=5 %}
-    {%- if notes.size > 5 %}
-    <p class="notes__all"><a href="/notes/">all notes →</a></p>
-    {%- endif %}
+<section class="home-section" aria-labelledby="home-notes">
+    <div class="section-head">
+        <h2 id="home-notes">Notes:</h2>
+        <a href="/notes/">all notes →</a>
+    </div>
+    {% include notes-list.html notes=notes limit=3 %}
 </section>
 {%- endif %}
-
-<section class="blog">
-    <h2>Blog Posts:</h2>
-    <ul class="toc">
-        {%- for post in site.posts %}
-        <li>
-            <a href="{{ post.url }}">{{ post.title }}</a>
-            <span class="toc__leader" aria-hidden="true"></span>
-            <time class="date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%b %-d, %Y' }}</time>
-        </li>
-        {%- endfor %}
-    </ul>
-</section>

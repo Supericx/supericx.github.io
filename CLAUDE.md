@@ -22,12 +22,13 @@ bundle exec jekyll build
 ## Site Architecture
 
 ### Content
-- **Blog posts**: `_posts/YYYY-MM-DD-title.md` (requires `layout: post` and `title` in front matter)
-- **Notes** (short posts): `_notes/YYYY-MM-DD-slug.md`, a collection with `layout: note` set by default, so a note needs only an empty front matter block (`---` twice) and its text; no title. The homepage lists the latest five as a journal (`_includes/notes-list.html`; past 90 words a note shows its first paragraph and "more"), `/notes/` (`notes.html`) lists them all, and each note's page is an index card (`.sheet--card`: smaller, 5:3, blue rules on the text's line height, red line under the date). The page title is taken from the note's first words. A note's card has a share button (`assets/js/share.js`): the system share sheet on touch devices, copy link elsewhere.
+- **Blog posts**: `_posts/YYYY-MM-DD-title.md` (requires `layout: post` and `title` in front matter; an optional `description` is shown under the title on `/posts/`). `/posts/` (`posts.html`) lists them all by year; lists of posts use `_includes/post-list.html`.
+- **Homepage** (`index.html`): a front page with the current project, the latest 3 posts and the latest 3 notes, each section with an "all … →" link.
+- **Notes** (short posts): `_notes/YYYY-MM-DD-slug.md`, a collection with `layout: note` set by default, so a note needs only an empty front matter block (`---` twice) and its text; no title. The homepage lists the latest three as a journal (`_includes/notes-list.html`; past 90 words a note shows its first paragraph and "more"), `/notes/` (`notes.html`) lists them all, and each note's page is an index card (`.sheet--card`: smaller, 5:3, blue rules on the text's line height, red line under the date). The page title is taken from the note's first words. A note's card has a share button (`assets/js/share.js`): the system share sheet on touch devices, copy link elsewhere.
 - **Sharing**: every page's link preview uses `page.image` if set, else `assets/img/share.jpg` (1200×630: the golden-hour beach with an index card; rendered from beach.js in headless Chrome). Atom feeds, written by hand: `feed.xml` (posts) and `notes/feed.xml` (notes, titled by their first words), linked in the head and from `/notes/`.
 - **Projects page**: `projects.html`, data in `_data/projects.yml`
 - **About page**: `me/index.md`
-- **Navigation**: `_data/navigation.yml`
+- **Navigation**: `_data/navigation.yml` (posts, notes, about, contact; the site name in the header links home). An item's `section` marks it current on every page with that layout (any post, any note).
 - **Homepage "Current Project" links**: `_data/websites.yml`
 - **Renamed posts**: keep the old address working with `redirect_from:` in the front matter (jekyll-redirect-from)
 - **Archived posts**: `_posts/archive/` (excluded from build via `_config.yml`)
@@ -37,7 +38,7 @@ bundle exec jekyll build
 - `_layouts/post.html` - Blog post template (extends default)
 - `_layouts/about.html` - About page template (extends default)
 - `_layouts/project-page.html` - Project subpages such as support and privacy (extends default)
-- `_includes/header.html` - Site header with navigation; the site name is the `<h1>` only on the homepage, every other page uses its own title as `<h1>`
+- `_includes/header.html` - Site header with navigation; the site name links home and is the `<h1>` only on the homepage, every other page uses its own title as `<h1>`. On phones the sun button sits in the header's top-right corner.
 - `_includes/back-link.html` - Back link; takes optional `url` and `label` parameters
 
 ### Design
