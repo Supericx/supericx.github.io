@@ -1,6 +1,7 @@
 ---
 layout: post
 title: On The Nature of Code
+description: Six hours of debugging, one line of code, and why I keep coming back.
 ---
 
 There's a peculiar moment that happens when you've been staring at code for too long. The syntax starts to blur, the logic becomes fog, and you begin to question whether you're solving a problem or creating ten more.

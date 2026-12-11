@@ -96,7 +96,9 @@
     function placePanel() {
         var button = openButton.getBoundingClientRect();
         var width = panel.offsetWidth;
-        panel.style.top = Math.round(button.bottom + 12) + 'px';
+        var header = openButton.closest('header').getBoundingClientRect();
+        var top = Math.min(header.bottom + 8, window.innerHeight - panel.offsetHeight - 12);
+        panel.style.top = Math.round(Math.max(12, top)) + 'px';
         panel.style.left = Math.round(Math.max(16, Math.min(button.right + 10 - width, window.innerWidth - width - 16))) + 'px';
     }
 
@@ -116,7 +118,10 @@
     var IDLE_MS = 2500;
     var idleTimer = null;
 
-    function wake() {
+    function wake(event) {
+        // A tap includes a synthetic pointermove. Let the click land on the
+        // page before revealing controls that would otherwise steal the tap.
+        if (event && event.type === 'pointermove' && event.pointerType === 'touch') return;
         root.classList.remove('zen-idle');
         clearTimeout(idleTimer);
         idleTimer = setTimeout(function () {
@@ -130,7 +135,7 @@
         if (panel.matches(':popover-open')) panel.hidePopover();
         root.classList.add('zen');
         wake();
-        ['pointermove', 'pointerdown', 'keydown'].forEach(function (type) {
+        ['pointermove', 'click', 'keydown'].forEach(function (type) {
             window.addEventListener(type, wake, true);
         });
         dock.focus({ preventScroll: true });
@@ -140,7 +145,7 @@
         if (!root.classList.contains('zen')) return;
         root.classList.remove('zen', 'zen-idle');
         clearTimeout(idleTimer);
-        ['pointermove', 'pointerdown', 'keydown'].forEach(function (type) {
+        ['pointermove', 'click', 'keydown'].forEach(function (type) {
             window.removeEventListener(type, wake, true);
         });
         openButton.focus({ preventScroll: true });

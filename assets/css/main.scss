@@ -4,6 +4,21 @@
 @import "reset";
 @import "config";
 
+// The same variable face for the whole page, fetched with the first HTML.
+// With a slow connection keep the first layout for the duration of the read.
+@font-face {
+    font-family: Inconsolata;
+    src: url("/assets/fonts/inconsolata-latin.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: optional;
+}
+@font-face {
+    font-family: "Typewriter fallback";
+    src: local("Menlo"), local("Courier New"), local("DejaVu Sans Mono");
+    size-adjust: 83.1%;
+}
+
 // ===================
 // COLORS
 // ===================
@@ -18,7 +33,9 @@
     --color-grey: rgba(60, 45, 25, 0.1);
     --color-rule: rgba(43, 38, 33, 0.22);
     --color-leader: rgba(43, 38, 33, 0.32);
-    --color-link: #1a0dab;
+    --color-link: #1c4183;
+    --color-thread: #8e3928;
+    --ink-wash: rgba(39, 77, 134, 0.075);
     --color-paper: #f6f1e7;
     --color-code-bg: #272727;
     --color-code-fg: #00ff00;
@@ -62,9 +79,30 @@ p {
 
 a {
     color: var(--color-link);
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
 }
-a:hover {
-    text-decoration: underline;
+a, button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: rgba(50, 72, 120, 0.12);
+    transition: color 140ms, background-color 140ms, box-shadow 160ms;
+}
+a:hover { text-decoration: underline; }
+a:focus-visible, button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+    border-radius: 2px;
+}
+.paper a:active, .share-button:active {
+    color: var(--color-thread);
+    background-color: var(--ink-wash);
+}
+@media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+    .paper a, button {
+        transition: transform 150ms ease-out, color 150ms, background-color 150ms, box-shadow 160ms;
+    }
+    .back-link:active, button:active { transform: translateY(1px); }
 }
 
 ul {
@@ -99,18 +137,19 @@ ul {
 }
 
 .back-link {
-    display: inline-block;
-    margin-bottom: $space-md;
-    font-size: 0.9em;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -10px 0 12px;
+    font-size: 0.95rem;
 }
 
 .page-title {
     text-wrap: balance;
-    font-size: calc(#{$font-base} * #{$font-scale} * #{$font-scale});
+    font-size: clamp(1.65rem, 4vw, 2rem);
     font-weight: 700;
-    margin-top: $space-lg;
     margin-bottom: $space-sm;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.035em;
 }
 
 // ===================
@@ -146,7 +185,7 @@ ul {
 }
 @media screen and (min-width: $bp-mobile) {
     .wrapper {
-        padding: $space-3xl $space-lg;
+        padding: clamp(1.5rem, 6vh, 4rem) $space-lg;
     }
 }
 @media screen and (min-width: $bp-tablet) {
@@ -160,61 +199,70 @@ ul {
 // (edges a touch darker), the scene's light color (set by beach.js: warm at
 // golden hour, cool and dim at night), embossed grain, and faint mottling.
 .paper {
-    padding: $space-xl $space-lg;
-    border-radius: 3px;
+    position: relative;
+    padding: $space-xl clamp(1.1rem, 6vw, 2rem);
+    border-radius: 2px 3px 42px 2px / 3px 2px 6px 2px;
     background-color: var(--color-paper);
     background-image:
         linear-gradient(172deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 35%, rgba(60, 45, 25, 0.05)),
         linear-gradient(90deg, rgba(60, 45, 25, 0.05), rgba(60, 45, 25, 0) 7%, rgba(60, 45, 25, 0) 93%, rgba(60, 45, 25, 0.06)),
         linear-gradient(var(--paper-light, #fff), var(--paper-light, #fff)),
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeConvolveMatrix order='3' kernelMatrix='-1 -1 0 -1 0 1 0 1 1' bias='.5' edgeMode='wrap' preserveAlpha='true'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='.36' intercept='.82'/%3E%3CfeFuncG type='linear' slope='.42' intercept='.79'/%3E%3CfeFuncB type='linear' slope='.52' intercept='.74'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23g%29'/%3E%3C/svg%3E"),
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .46 0 0 0 0 .33 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23m%29'/%3E%3C/svg%3E");
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeConvolveMatrix order='3' kernelMatrix='-1 -1 0 -1 0 1 0 1 1' bias='.5' edgeMode='wrap' preserveAlpha='true'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='.15' intercept='.925'/%3E%3CfeFuncG type='linear' slope='.17' intercept='.915'/%3E%3CfeFuncB type='linear' slope='.205' intercept='.8975'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23g%29'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .46 0 0 0 0 .33 0 0 0 .32 -.135'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23m%29'/%3E%3C/svg%3E");
     background-size: 100% 100%, 100% 100%, 100% 100%, 300px 300px, 640px 640px;
     background-blend-mode: normal, normal, multiply, multiply, normal;
     // Ink sits slightly into the paper rather than on top of it.
-    text-shadow: 0 0 0.4px rgba(43, 38, 33, 0.35);
+    text-shadow: 0 0 0.35px rgba(43, 38, 33, 0.16);
     // The edge catches light along the top; the drop shadow falls away from
     // the sun or moon (beach.js sets --paper-shadow-x).
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.7),
-        inset 0 -1px 0 rgba(60, 45, 25, 0.06),
+        inset 1px 0 0 rgba(255, 255, 255, 0.52),
+        inset -1px -1px 0 rgba(60, 45, 25, 0.09),
+        0 1px 0 #d9cdb9,
+        0 2px 2px rgba(61, 42, 29, 0.17),
         0 1px 1px rgba(0, 0, 0, 0.1),
         calc(var(--paper-shadow-x, 0px) * 0.3) 4px 10px rgba(0, 0, 0, 0.1),
         var(--paper-shadow-x, 0px) 22px 50px rgba(0, 0, 0, 0.2);
 }
 
-// The sheet holds the paper, with a second sheet underneath peeking out. The
-// paper itself stays square (rotating a sheet thousands of pixels tall shifts
-// its bottom sideways); only the sheet underneath is set down slightly askew,
-// pivoting at its top so it fans out a little more further down the page.
-// .sheet is its own stacking context, so the sheet underneath (z-index: -1)
-// stays behind the paper.
+// A second leaf and two separate contact shadows. The corner lifts
+// slightly more than the centre. On long pages the offset stays bounded.
 .sheet {
     position: relative;
     isolation: isolate;
     view-transition-name: sheet;
 }
-.sheet::before {
+.sheet::before, .sheet::after {
     content: "";
     position: absolute;
+    pointer-events: none;
     z-index: -1;
-    inset: 0;
-    border-radius: 3px;
-    background: linear-gradient(172deg, #f1ebdf, #e6ddcc);
-    box-shadow: var(--paper-shadow-x, 0px) 10px 30px rgba(0, 0, 0, 0.18);
-    transform: translate(6px, 7px);
 }
-
+.sheet::before {
+    inset: 3px -4px -6px 6px;
+    border-radius: 2px 2px 12px 3px / 2px 3px 5px 2px;
+    background: linear-gradient(135deg, #f7f1e5, #e4dccd);
+    box-shadow: 0 1px 0 #c5baa8, var(--paper-shadow-x, 0px) 9px 24px rgba(33, 20, 10, 0.18);
+}
+.sheet::after {
+    width: 55%;
+    height: 24px;
+    bottom: 7px;
+    right: 8px;
+    border-radius: 50%;
+    transform: rotate(-1.8deg);
+    box-shadow: 3px 9px 7px rgba(58, 36, 12, 0.32);
+}
 @media screen and (min-width: $bp-mobile) {
-    .sheet::before {
+    .paper { padding: 2.75rem clamp(3rem, 6vw, 5.25rem) 3rem; }
+    .sheet--post .paper, .sheet--project-page .paper { padding-bottom: 4rem; }
+    .sheet--about, .sheet--notes { max-width: 39rem; margin: auto; }
+    .sheet--about .paper, .sheet--notes .paper { padding-inline: 3.5rem; }
+    .sheet--home::before, .sheet--posts::before, .sheet--about::before,
+    .sheet--notes::before, .sheet--note::before {
         transform-origin: top center;
-        transform: translate(6px, 7px) rotate(-0.15deg);
-    }
-    // Letter proportions and roughly one-inch margins; content longer than a
-    // page simply makes the sheet taller.
-    .paper {
-        aspect-ratio: 8.5 / 11;
-        padding: 4.5rem 5.25rem 4rem;
+        transform: rotate(-0.28deg);
     }
 }
 
@@ -285,68 +333,64 @@ ul {
 
 .header {
     @extend %glass;
-    // Keep white navigation readable over the sunlit edge of a cloud.
-    --glass-tint: 0.42;
-    margin-bottom: $space-lg;
-    padding: $space-sm $space-lg;
-    border-radius: 1.25rem;
+    --glass-tint: 0.48;
+    margin-bottom: $space-md;
+    padding: 4px 16px;
+    border-radius: 13px;
 }
 .header a {
     color: inherit;
-}
-.header__title {
-    font-size: calc(#{$font-base} * #{$font-scale} * #{$font-scale});
-    line-height: $line-height-heading;
-    letter-spacing: -0.02em;
-    margin-bottom: 0;
-}
-.header__title a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
     text-decoration: none;
 }
-// On phones the menu has a line to itself, so the sun button sits in the
-// top-right corner beside the name instead of wrapping onto a line alone.
-@media screen and (max-width: $bp-mobile) {
-    .header li.scene-button-item {
-        position: absolute;
-        top: $space-sm;
-        right: $space-md;
-        padding: 0;
-    }
-    .header__title {
-        padding-right: 2.5rem;
-    }
-    .header nav li {
-        padding-right: 0.6rem;
-    }
+.header__title {
+    font-size: 1.56rem;
+    line-height: $line-height-heading;
+    letter-spacing: -0.025em;
+    margin: 0;
 }
-.header ul {
-    margin-top: $space-xs;
+.header ul, .header li {
+    display: flex;
+    align-items: center;
 }
-.header li {
-    display: inline;
-    padding-right: $space-md;
+.header ul { justify-content: space-between; flex-wrap: wrap; }
+// Keep the navigation in place while the deferred controls script loads.
+.header li.scene-button-item[hidden] { display: flex !important; visibility: hidden; }
+.header nav a {
+    position: relative;
+    min-width: 44px;
+    justify-content: center;
 }
-// The page you're on, or the section it belongs to (any post, any note).
-// The site name links home and isn't underlined.
-.header nav a[aria-current] {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.3em;
+.header nav a::after {
+    content: "";
+    position: absolute;
+    bottom: 9px;
+    height: 1px;
+    left: 4px;
+    right: 4px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 180ms ease-out;
 }
-
+.header nav a:hover::after, .header nav a[aria-current]::after { transform: scaleX(1); }
+.header nav a:active { color: #ffe8c5; }
+@media screen and (max-width: 599px) {
+    .header li.scene-button-item { position: absolute; top: 4px; right: 8px; }
+    .header__title { padding-right: 44px; }
+}
 @media screen and (min-width: $bp-mobile) {
     .header {
         display: flex;
         justify-content: space-between;
-        align-items: baseline;
-        border-radius: 999px;
+        align-items: center;
+        gap: $space-sm;
+        padding-inline: 24px 12px;
+        margin-bottom: 20px;
     }
-    .header ul {
-        margin-top: 0;
-    }
-    .header li {
-        padding: 0 0 0 $space-sm;
-    }
+    .header ul { gap: clamp(10px, 2vw, 20px); }
 }
 
 // ===================
@@ -356,8 +400,7 @@ ul {
 .scene-button {
     display: inline-flex;
     vertical-align: middle;
-    margin: -6px -6px -6px 0;
-    padding: 6px;
+    padding: 13px;
     border: 0;
     border-radius: 999px;
     background: none;
@@ -366,7 +409,7 @@ ul {
     transition: background-color 0.2s ease;
 }
 .scene-button:hover,
-.scene-button[aria-expanded="true"] {
+body:has(.scene-panel:popover-open) .scene-button {
     background: rgba(255, 255, 255, 0.14);
 }
 .scene-button svg {
@@ -377,16 +420,19 @@ ul {
 // underlined like the current page in the header.
 .scene-panel button,
 .zen-dock button {
-    padding: 2px 0;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 4px;
     border: 0;
     background: none;
     color: inherit;
     font: inherit;
     text-shadow: inherit;
     cursor: pointer;
-    opacity: 0.82;
-    transition: opacity 0.2s ease;
+    opacity: 0.93;
+    border-radius: 6px;
 }
+.scene-panel button:hover, .zen-dock button:hover { background-color: rgba(255,255,255,0.1); }
 .scene-panel button:hover,
 .zen-dock button:hover,
 .scene-panel button[aria-pressed="true"],
@@ -403,7 +449,7 @@ ul {
 .scene-options {
     display: flex;
     flex-wrap: wrap;
-    gap: $space-xs $space-md;
+    gap: 0 4px;
 }
 
 // A popover in the top layer; controls.js hangs it under the sun button.
@@ -411,9 +457,12 @@ ul {
     @extend %glass;
     position: fixed;
     inset: auto;
-    width: min(19rem, calc(100vw - 2rem));
+    box-sizing: border-box;
+    width: min(24rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
     margin: 0;
-    padding: $space-md $space-lg;
+    padding: $space-md;
     border: 0;
     border-radius: 1.25rem;
     font-family: $font-mono;
@@ -441,7 +490,7 @@ ul {
 }
 .scene-panel__label {
     margin-bottom: $space-xs;
-    opacity: 0.7;
+    opacity: 0.94;
 }
 .scene-options + .scene-panel__label {
     margin-top: $space-sm;
@@ -486,11 +535,14 @@ html.zen .sheet {
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: $space-xs $space-lg;
+    gap: $space-xs $space-md;
+    box-sizing: border-box;
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
     width: max-content;
     max-width: calc(100vw - 2rem);
-    padding: $space-sm $space-lg;
-    border-radius: 999px;
+    padding: $space-sm $space-md;
+    border-radius: 18px;
     font-family: $font-mono;
     font-size: 0.9rem;
     visibility: hidden;
@@ -509,6 +561,7 @@ html.zen .zen-dock {
 }
 // When the pointer rests, the dock and the cursor fade away.
 html.zen-idle .zen-dock {
+    pointer-events: none;
     opacity: 0;
     transform: translate(-50%, 6px);
     transition-delay: 0s;
@@ -518,145 +571,141 @@ html.zen-idle,
 html.zen-idle * {
     cursor: none;
 }
-@media screen and (max-width: $bp-mobile) {
-    .zen-dock {
-        border-radius: 1.25rem;
+.zen-dock .scene-options { justify-content: center; }
+@media (max-width: 375px) {
+    .scene-options {
+        display: grid;
+        width: 100%;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+    .zen-dock { column-gap: 6px; }
 }
 
 // ===================
 // HOMEPAGE
 // ===================
 
-// The homepage is a front page: the current project, then the latest few
-// posts and notes, each with a way through to all of them.
-.home-section + .home-section {
-    margin-top: $space-xl;
-}
-.home-section h2 {
-    font-size: calc(#{$font-base} * #{$font-scale});
-    margin-bottom: $space-sm;
-}
-// A section's heading with its "all ... →" link at the far end.
+// The front page uses letterpress headings, fine rules and blue-ink entries.
+.home-section + .home-section { margin-top: 1.6rem; }
 .section-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
-    gap: $space-md;
-    margin-bottom: $space-sm;
+    gap: $space-sm;
+    border-bottom: 1px solid var(--color-rule);
+    margin-bottom: 4px;
 }
-.section-head h2 {
+.section-head h2, .projects__section h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
     margin-bottom: 0;
 }
-.section-head a {
-    font-size: 0.9em;
-    white-space: nowrap;
+.section-head a, .page-follow a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+.section-head a { font-size: 0.94rem; white-space: nowrap; }
+.project-preview { display: block; padding-block: 6px; }
+.project-preview strong { font-size: 1.2rem; }
+.project-preview span {
+    display: block;
+    color: var(--color-fg);
+    font: 1.0625rem/1.45 $font-serif;
+    text-wrap: pretty;
+}
+.project-preview:hover, .toc__row:hover { text-decoration: none; }
+.project-preview:hover strong, .toc__row:hover .toc__title { text-decoration: underline; }
+.toc__row, .project-preview, .journal__entry {
+    border-radius: 3px;
+    transition: box-shadow 170ms, background-color 170ms;
+}
+@media (hover: hover) {
+    .toc__row:hover, .project-preview:hover, .journal__entry:hover {
+        background-color: var(--ink-wash);
+        box-shadow: 7px 0 var(--ink-wash), -7px 0 var(--ink-wash);
+    }
 }
 
-// /posts/: every post, by year, each with its one-line summary.
-.archive-year {
-    margin-top: $space-xl;
-}
+// The archive has a summary and a shorter, yearless date.
+.archive-year { margin-top: $space-lg; }
 .archive-year h2 {
     margin-bottom: $space-xs;
-    color: var(--color-muted);
-    font-size: 1rem;
+    color: var(--color-thread);
+    border-bottom: 1px solid var(--color-rule);
+    font-size: 1.1rem;
+    font-weight: 700;
 }
-.toc .toc__entry {
-    display: block;
+.toc__summary {
+    margin: 0 0 $space-sm;
+    color: var(--color-fg);
+    font: 1rem/1.5 $font-serif;
+    text-wrap: pretty;
 }
 .toc__row {
     display: flex;
-    align-items: baseline;
-    align-items: last baseline;
+    align-items: center;
+    min-height: 44px;
     gap: $space-sm;
 }
-.toc__summary {
-    margin: 2px 0 $space-xs;
-    color: var(--color-muted);
-    font-family: $font-serif;
-    font-size: 0.95rem;
-    line-height: $line-height-tight;
-    text-wrap: pretty;
-}
-
-// Laid out like a table of contents: title, dotted leader, date.
-.toc li {
-    display: flex;
-    align-items: baseline;
-    align-items: last baseline;
-    gap: $space-sm;
-    padding: $space-xs 0;
-}
+.toc__title { font-size: 1.0625rem; }
 .toc__leader {
     flex: 1;
-    min-width: $space-lg;
+    min-width: 10px;
     border-bottom: 2px dotted var(--color-leader);
-    transform: translateY(-0.3em);
+    transform: translateY(0.18em);
 }
-.toc .date {
+.toc .date, .journal__date {
     color: var(--color-muted);
-    font-size: 0.9em;
+    font-size: 0.94rem;
     white-space: nowrap;
+}
+@media (max-width: 439px) {
+    .home-section .toc__row {
+        display: block;
+        padding-block: 6px;
+        line-height: 1.32;
+    }
+    .home-section .toc__leader { display: none; }
+    .home-section .date { display: block; }
+    .home-section + .home-section { margin-top: $space-md; }
+    .section-head h2 { font-size: 1.125rem; }
 }
 
-// Notes on the homepage and /notes/: a journal, the date in the margin
-// and the thought beside it in the reading serif.
+// The permalink covers the entry, with links inside the note kept usable.
 .journal__entry {
+    position: relative;
     display: grid;
-    grid-template-columns: 7.5rem 1fr;
-    gap: $space-md;
-    padding: $space-sm 0;
+    grid-template-columns: max-content 1fr auto;
+    align-items: baseline;
+    gap: 14px;
+    padding-block: 12px;
 }
-.journal__entry + .journal__entry {
-    border-top: 1px dotted var(--color-leader);
-}
-.journal__date {
-    padding-top: 0.15em;
-    color: var(--color-muted);
-    font-size: 0.9em;
-    text-decoration: none;
-    white-space: nowrap;
-}
-.journal__date:hover {
-    color: var(--color-link);
-    text-decoration: underline;
-}
+.journal__entry + .journal__entry { border-top: 1px dotted var(--color-leader); }
+.journal__link { white-space: nowrap; font-size: 0.94rem; }
+.journal__link::after { content: ""; position: absolute; inset: 0; }
 .journal__text {
-    font-family: $font-serif;
-    font-size: 1.0625rem;
-    line-height: $line-height-tight * 1.1;
-    hyphens: auto;
+    font: 1.0625rem/1.5 $font-serif;
     text-wrap: pretty;
+    overflow-wrap: anywhere;
 }
-.journal__text p {
-    margin-bottom: 0;
-}
-.journal__text p + p {
-    margin-top: $space-xs;
-}
-.journal__text a {
-    text-decoration: underline;
-}
-// "Follow along: … feed" under the title of /posts/ and /notes/.
-.page-follow {
-    margin-bottom: $space-md;
-    color: var(--color-muted);
-    font-size: 0.9em;
-}
-@media screen and (max-width: $bp-mobile) {
-    .journal__entry {
-        grid-template-columns: 1fr;
-        gap: $space-xs;
-    }
+.journal__text p { margin-bottom: 0; }
+.journal__text p + p { margin-top: $space-xs; }
+.journal__text a { position: relative; z-index: 1; text-decoration: underline; }
+.page-follow { margin-bottom: 0; font-size: 0.94rem; }
+@media screen and (max-width: 699px) {
+    .journal__entry { grid-template-columns: 1fr auto; row-gap: 4px; }
+    .journal__text { grid-column: 1 / -1; grid-row: 2; }
+    .journal__link { grid-column: 2; grid-row: 1; }
 }
 
 // A note's own page is an index card rather than a letter-size sheet:
 // smaller, with faint blue rules under the lines and a red one under the date.
-.sheet--card {
+.sheet--note {
     max-width: 36rem;
     margin: 0 auto;
 }
+.sheet--note .paper { padding-inline: $space-lg; }
 .note__date {
     margin: $space-md calc(-1 * #{$space-lg}) 0;
     padding: 0 $space-lg $space-xs;
@@ -694,7 +743,8 @@ html.zen-idle * {
     text-align: right;
 }
 .share-button {
-    padding: 2px 10px;
+    padding: 0 12px;
+    min-height: 44px;
     border: 1px solid var(--color-rule);
     border-radius: 999px;
     background: none;
@@ -704,9 +754,11 @@ html.zen-idle * {
 }
 .share-button:hover {
     border-color: var(--color-link);
+    background-color: var(--ink-wash);
 }
+.note__footer a, .post-actions a { display: inline-flex; min-height: 44px; align-items: center; }
 @media screen and (min-width: $bp-mobile) {
-    .sheet--card .paper {
+    .sheet--note .paper {
         aspect-ratio: 5 / 3;
         padding: 2.25rem 3rem 2rem;
     }
@@ -723,26 +775,82 @@ html.zen-idle * {
 // ===================
 
 .post__title {
-    text-decoration: underline;
-    text-decoration-thickness: 0.08em;
-    text-underline-offset: 0.18em;
+    font: 700 clamp(1.85rem, 4.8vw, 2.6rem)/1.13 $font-serif;
+    letter-spacing: -0.03em;
 }
 .post__date {
     display: block;
     color: var(--color-muted);
-    font-size: 0.9em;
-    margin-bottom: $space-md;
+    font-size: 0.96rem;
+    margin: 12px 0 4px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--color-rule);
+}
+.post-actions, .post-nav {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-rule);
+}
+.post-actions {
+    margin-top: 2.5rem;
+    font-size: 0.94rem;
+}
+.post-nav { margin-top: $space-md; }
+.post-nav a { flex: 1 1 12rem; text-wrap: balance; }
+.post-nav span { display: block; font-size: 0.92rem; color: var(--color-muted); }
+.post-nav__next { margin-left: auto; text-align: right; }
+@media (max-width: 380px) {
+    .post-actions .share-button { order: 1; flex-basis: 100%; }
 }
 
-.post-nav {
-    display: flex;
-    justify-content: space-between;
-    gap: $space-lg;
-    margin-top: $space-2xl;
+// Woven bookmark hangs from the paper and stays in the margin while reading.
+.bookmark {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 0;
+    pointer-events: none;
 }
-.post-nav__next {
-    margin-left: auto;
-    text-align: right;
+.bookmark a {
+    position: absolute;
+    top: -1px;
+    right: 12px;
+    display: grid;
+    justify-items: center;
+    width: 44px;
+    height: 73px;
+    color: #fff9e9;
+    text-decoration: none;
+    pointer-events: auto;
+    filter: drop-shadow(2px 3px 2px rgba(57, 20, 9, 0.22));
+}
+.bookmark span {
+    box-sizing: border-box;
+    width: 36px;
+    padding-top: 8px;
+    font: 600 0.83rem/1.3 $font-mono;
+    text-align: center;
+    background:
+        repeating-linear-gradient(to bottom, #ffe6bd70 0 2px, transparent 2px 4px) left 3px top / 1px 100% no-repeat,
+        repeating-linear-gradient(to bottom, #ffe6bd70 0 2px, transparent 2px 4px) right 3px top / 1px 100% no-repeat,
+        linear-gradient(90deg, #58211d66, #fff3 6%, transparent 15% 86%, #58191155 94%, #fff2),
+        repeating-linear-gradient(10deg, transparent 0 1px, #40131029 1px 2px),
+        linear-gradient(to bottom, #78291e var(--read, 0%), #a7402d 0%);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 83%, 0 100%);
+    text-shadow: 0 1px 1px #481612;
+    transform-origin: top;
+    transition: transform 240ms cubic-bezier(.2, .8, .2, 1.4);
+}
+.bookmark span::after { content: "↑"; display: block; font-size: 1rem; margin-top: 4px; }
+.bookmark a:hover span { transform: scaleY(1.06); }
+@media (max-width: 749px) {
+    .sheet--post .paper { padding-right: 34px; }
+    .bookmark a { right: -11px; height: 62px; }
+    .bookmark span { width: 28px; font-size: 0.75rem; }
 }
 
 // ===================
@@ -852,177 +960,172 @@ html.zen-idle * {
 // ABOUT
 // ===================
 
-.about__content {
-    margin-top: $space-lg;
-}
-.about__content h1,
-.about__content h2,
-.about__content h3 {
-    font-size: calc(#{$font-base} * #{$font-scale});
-    margin-top: $space-xl;
-    margin-bottom: $space-sm;
+.about__content, .project-card { font: 1.1rem/1.6 $font-serif; }
+.about__content { margin-top: $space-lg; }
+.about__content a, .project-card a { text-decoration: underline; }
+.colophon {
+    padding-top: $space-md;
+    border-top: 1px solid var(--color-rule);
+    font: 0.95rem/1.5 $font-mono;
+    color: var(--color-muted);
 }
 
 // ===================
 // PROJECTS
 // ===================
-
-.projects__section {
-    margin-top: $space-lg;
-    margin-bottom: $space-xl;
-}
-.projects__section h2 {
-    font-size: calc(#{$font-base} * #{$font-scale});
-    margin-bottom: $space-md;
-}
+.projects__section h2 { margin: $space-xl 0 $space-sm; }
 .project-card {
-    margin-bottom: $space-lg;
-    padding-bottom: $space-md;
-    border-bottom: 1px dashed var(--color-rule);
-}
-.project-card:last-child {
-    margin-bottom: 0;
-    border-bottom: none;
+    padding: 1rem 0;
+    border-top: 1px solid var(--color-rule);
+    scroll-margin-top: $space-lg;
 }
 .project-card h3 {
-    font-size: calc(#{$font-base} * 1.125);
-    font-weight: 700;
+    font: 700 1.125rem/1.35 $font-mono;
     margin-bottom: $space-sm;
 }
-.project-card p {
-    margin-bottom: $space-sm;
-}
-.project-card ul {
-    list-style: circle;
-    margin-left: $space-md;
-    margin-bottom: $space-sm;
-}
-.project-card li {
-    padding: $space-xs 0;
-}
+.project-card p { margin-bottom: $space-sm; }
+.project-card ul { list-style: circle; margin: 0 0 $space-sm $space-md; }
+.project-card li { padding: $space-xs 0; }
+.project-card a { font: 1rem/1.6 $font-mono; display: inline-flex; min-height: 44px; align-items:center; }
+.project-card--compact { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+.project-card--compact h3 { margin: 0; }
+.project-card--compact p { margin: 0; font: 0.96rem/1.4 $font-mono; color: var(--color-muted); }
+.project-card--compact a { grid-column: 1 / -1; justify-self: start; }
+
 
 // ===================
 // PAGE TRANSITIONS
 // ===================
 
-// Moving between pages keeps the sea and the header in place and handles the
-// paper like a stack of real sheets. Following a link, the top sheet is
-// picked up and slid off to the left, uncovering the next page, which
-// settles as the weight comes off it. Going back lays the earlier sheet
-// down on top again. The script in default.html renames the old page's
-// sheet to sheet-out so the two sheets move independently, and marks back
-// navigations with the "back" transition type.
-@view-transition {
-    navigation: auto;
+// Opt in only when motion is welcome. Both directions use the same
+// lift, so a return sets the leaf back down with the corner landing last.
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
 }
 
-.header {
-    view-transition-name: header;
-}
+.header { view-transition-name: header; }
 
-$sheet-move: 0.62s;
-
-::view-transition-group(sheet-out),
-::view-transition-group(sheet) {
-    animation-duration: $sheet-move;
+@property --curl {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
 }
-::view-transition-image-pair(sheet-out),
-::view-transition-image-pair(sheet) {
+$turn: 430ms;
+// The new document needs a moment to paint its first frame. Keep the
+// previous scene behind the travelling paper until the handoff.
+::view-transition-old(scene) { animation: handoff $turn ease-in both; z-index: 1; }
+::view-transition-new(scene) { animation: none; }
+@keyframes handoff {
+    72% { opacity: 1; }
+    100% { opacity: 0; }
+}
+::view-transition-group(sheet-out), ::view-transition-group(sheet) {
+    animation-duration: $turn;
+    pointer-events: none;
+}
+::view-transition-image-pair(sheet-out), ::view-transition-image-pair(sheet) {
     isolation: auto;
 }
-::view-transition-old(sheet-out),
-::view-transition-new(sheet) {
+::view-transition-old(sheet-out), ::view-transition-new(sheet) {
     mix-blend-mode: normal;
+    animation: none;
 }
 
-// Forward: the old sheet on top lifts away; the new one waits beneath.
-::view-transition-group(sheet-out) {
+// Fold the upper right corner across a diagonal. The exposed reverse
+// is lit at the bend and casts a narrower shadow near each attached end.
+// Use lengths, so flipping a long essay doesn't enlarge the fold.
+@mixin lifted-sheet {
     z-index: 2;
+    filter: drop-shadow(4px 10px 9px rgba(41, 24, 10, 0.3));
 }
-::view-transition-group(sheet) {
-    z-index: 1;
+@mixin turned-leaf($direction) {
+    transform-origin: 40% min(38vh, 50%);
+    animation: turn-leaf $turn linear $direction both;
+    background:
+        linear-gradient(to left, transparent calc(var(--curl) * .927), #745a3d calc(var(--curl) * .93)),
+        linear-gradient(var(--unfold, to bottom), transparent calc(var(--curl) * .927), #765536 calc(var(--curl) * .93)),
+        linear-gradient(var(--bend, 225deg),
+            #d9ccb4 calc(var(--curl) * .68),
+            #fffdf5 calc(var(--curl) * .755),
+            #ede4d2 calc(var(--curl) * .96),
+            #dbcfbb calc(var(--curl) * 1.17),
+            #f8f2e5 calc(var(--curl) * 1.31));
+    clip-path: polygon(0 0, calc(100% - var(--curl)) 0,
+        calc(100% - var(--curl) * 0.54) calc(var(--curl) * 0.42),
+        100% var(--curl), 100% 100%, 0 100%);
 }
-::view-transition-old(sheet-out) {
-    animation: sheet-lift-away $sheet-move cubic-bezier(0.45, 0, 0.7, 0.35) both;
+@mixin curled-face {
+    // The union of two masks reveals just the turned-back triangle.
+    mask-image: linear-gradient(to left, transparent calc(var(--curl) * .93), #000a calc(var(--curl) * .934), #000 calc(var(--curl) * 1.04)),
+                linear-gradient(var(--unfold, to bottom), transparent calc(var(--curl) * .93), #0009 calc(var(--curl) * .934), #000 calc(var(--curl) * 1.08));
 }
+::view-transition-group(sheet-out) { @include lifted-sheet; }
+::view-transition-image-pair(sheet-out) { @include turned-leaf(normal); }
+::view-transition-old(sheet-out) { @include curled-face; }
+::view-transition-group(sheet) { z-index: 1; }
 ::view-transition-new(sheet) {
-    animation: sheet-uncover $sheet-move cubic-bezier(0.2, 0.7, 0.25, 1) both;
+    animation: uncover $turn ease-out both;
 }
 
-// Back: the earlier sheet slides back on top; the current one sinks beneath.
 html:active-view-transition-type(back) {
-    &::view-transition-group(sheet) {
-        z-index: 2;
-    }
-    &::view-transition-group(sheet-out) {
-        z-index: 1;
-    }
-    &::view-transition-new(sheet) {
-        animation: sheet-lay-down $sheet-move cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    &::view-transition-group(sheet) { @include lifted-sheet; }
+    &::view-transition-image-pair(sheet) { @include turned-leaf(reverse); }
+    &::view-transition-new(sheet) { animation: none; @include curled-face; }
+    &::view-transition-group(sheet-out) { z-index: 1; filter: none; }
+    &::view-transition-image-pair(sheet-out) {
+        animation: none;
+        background: none;
+        clip-path: none;
     }
     &::view-transition-old(sheet-out) {
-        animation: sheet-cover $sheet-move ease-out both;
+        mask-image: none;
+        animation: cover $turn ease-out both;
     }
 }
-
-@keyframes sheet-lift-away {
+// Turning at the end of an essay lifts the bottom corner in view.
+html:active-view-transition-type(foot) {
+    &:not(:active-view-transition-type(back))::view-transition-image-pair(sheet-out),
+    &:active-view-transition-type(back)::view-transition-image-pair(sheet) {
+        --unfold: to top;
+        --bend: 315deg;
+        transform-origin: 40% calc(100% - 36vh);
+        clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--curl)),
+            calc(100% - var(--curl) * .54) calc(100% - var(--curl) * .42),
+            calc(100% - var(--curl)) 100%, 0 100%);
+    }
+}
+@keyframes turn-leaf {
     0% {
-        transform: none;
+        --curl: 0px;
+        transform: perspective(1500px) translate(0,0) rotateY(0deg) rotate(0deg);
+        animation-timing-function: cubic-bezier(.34,0,.69,.4);
     }
-    18% {
-        // picked up: a touch larger, the corner lifting first
-        transform: translate(-0.4%, -6px) rotate(-0.4deg) scale(1.012);
-    }
-    100% {
-        transform: translate(-115vw, -3vh) rotate(-5deg) scale(1.02);
-    }
-}
-@keyframes sheet-uncover {
-    from {
-        transform: translateY(5px) scale(0.988);
-        filter: brightness(0.94);
-    }
-}
-@keyframes sheet-lay-down {
-    0% {
-        transform: translate(-115vw, -3vh) rotate(-5deg) scale(1.02);
-    }
-    80% {
-        transform: translate(0.3%, -4px) rotate(0.2deg) scale(1.008);
+    19% {
+        --curl: min(10vw, 79px);
+        transform: perspective(1500px) translate(-6%, -4px) rotateY(-2.2deg) rotate(-0.7deg);
+        animation-timing-function: cubic-bezier(.29,.15,.64,.66);
     }
     100% {
-        transform: none;
+        --curl: min(49vw, 398px);
+        transform: perspective(1500px) translate(calc(-51vw - 62%), -4vh) rotateY(-14deg) rotate(-5deg);
     }
 }
-// Whatever of a longer sheet sticks out below the new one fades at the end.
-@keyframes sheet-cover {
-    85% {
-        opacity: 1;
-    }
-    100% {
-        transform: translateY(5px) scale(0.988);
-        filter: brightness(0.94);
-        opacity: 0;
-    }
+@keyframes uncover {
+    from { transform: translateY(4px) scale(.992); filter: brightness(.89); }
+}
+@keyframes cover {
+    75% { opacity: 1; }
+    100% { transform: translateY(4px) scale(.992); filter: brightness(.89); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .scene.is-arriving,
-    ::view-transition-group(*),
-    ::view-transition-old(*),
-    ::view-transition-new(*) {
-        animation: none;
-    }
-    // Zen mode and the panel still fade, but nothing moves.
-    html.zen .header,
-    html.zen .sheet,
-    .zen-dock,
-    html.zen .zen-dock,
-    .scene-panel {
+    .scene.is-arriving { animation: none; }
+    .header, .sheet, .scene-panel, .zen-dock, html.zen .header, html.zen .sheet,
+    html.zen .zen-dock, html.zen-idle .zen-dock {
+        transition: opacity 120ms;
         transform: none;
     }
-    .zen-dock,
-    html.zen .zen-dock {
-        transform: translateX(-50%);
-    }
+    .zen-dock, html.zen .zen-dock, html.zen-idle .zen-dock { transform: translateX(-50%); }
+    .header nav a::after, .bookmark span { transition: none; }
+    .bookmark a:hover span { transform: none; }
 }

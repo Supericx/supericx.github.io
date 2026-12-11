@@ -10,14 +10,23 @@ layout: default
         {{ content }}
     </div>
 
+    <footer class="post-actions">
+        <a href="/posts/">All posts</a>
+        {% include share.html title=page.title %}
+        <a href="#top">Back to top ↑</a>
+    </footer>
+
     {%- if page.previous or page.next %}
     <nav class="post-nav" aria-label="More posts">
         {%- if page.previous %}
-        <a class="post-nav__prev" href="{{ page.previous.url }}">← {{ page.previous.title }}</a>
+        <a class="post-nav__prev" href="{{ page.previous.url }}"><span>← Older post</span>{{ page.previous.title }}</a>
         {%- endif %}
         {%- if page.next %}
-        <a class="post-nav__next" href="{{ page.next.url }}">{{ page.next.title }} →</a>
+        <a class="post-nav__next" href="{{ page.next.url }}"><span>Newer post →</span>{{ page.next.title }}</a>
         {%- endif %}
     </nav>
     {%- endif %}
 </article>
+
+<script src="/assets/js/share.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="/assets/js/reading.js?v={{ site.time | date: '%s' }}" defer></script>

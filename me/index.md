@@ -3,11 +3,11 @@ layout: about
 title: About
 ---
 
-Name: Lei Zhang's blog
+I’m Lei Zhang. I write about software, AI, and how people work. I also make [Affice Draw](/projects/#affice-draw), a notebook for handwriting and Markdown.
 
-Birthday: 8/19/2015, 1:50 PM
+The longer pieces live in [posts](/posts/). I keep shorter thoughts in [notes](/notes/).
 
-Description: Lei Zhang's personal blog.
+[Email me](mailto:supericzl@gmail.com) · [My projects](/projects/)
 
-Contents: life, the universe and everything.
-
+This blog began on August 19, 2015 at 1:50 PM. Its original brief was “life, the universe and everything.”
+{: .colophon}

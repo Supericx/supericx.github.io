@@ -1,5 +1,5 @@
 /*
- * The share button on a note's card (_layouts/note.html).
+ * Shared by article pages and note cards.
  *
  * On a phone or tablet it opens the system share sheet. On a computer it
  * copies the note's link and says so for a moment. Where the browser can do

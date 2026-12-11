@@ -13,11 +13,8 @@ layout: default
         <span>
             {%- if page.previous %}<a href="{{ page.previous.url }}">← older</a>{% endif -%}
         </span>
-        {%- comment %} Shown by assets/js/share.js where the browser can share or copy. {% endcomment %}
-        <button type="button" class="share-button" hidden aria-live="polite"
-            data-share-url="{{ page.url | absolute_url }}"
-            data-share-title="A note by {{ site.name | escape }}"
-            data-share-text="{{ page.excerpt | strip_html | strip_newlines | truncate: 200 | escape }}">share</button>
+        {% assign share_title = "A note by " | append: site.name %}
+        {% include share.html title=share_title %}
         <span>
             {%- if page.next %}<a href="{{ page.next.url }}">newer →</a>{% endif -%}
         </span>

@@ -1,6 +1,6 @@
 // FONTS
 // Monospace for the whole site; serif only for long-form reading inside .prose.
-$font-mono: 'Inconsolata', ui-monospace, 'SF Mono', Menlo, Consolas, 'PingFang SC', 'Noto Sans CJK SC', monospace;
+$font-mono: 'Inconsolata', 'Typewriter fallback', ui-monospace, 'SF Mono', Menlo, Consolas, 'PingFang SC', 'Noto Sans CJK SC', monospace;
 $font-serif: Charter, 'Bitstream Charter', 'Iowan Old Style', Georgia, 'Songti SC', 'Noto Serif CJK SC', serif;
 
 // TYPOGRAPHY SCALE

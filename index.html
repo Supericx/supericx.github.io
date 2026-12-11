@@ -1,22 +1,26 @@
 ---
 layout: default
+format: home
 ---
 {%- comment -%}
 The front page: the current project, then the latest three posts and the
 latest three notes, each with a link to all of them.
 {%- endcomment -%}
-<section class="home-section">
-    <h2>Current Project:</h2>
-    <ul class="toc">
-        {%- for website in site.data.websites %}
-        <li><a href="{{ website.url }}">{{ website.name }}</a></li>
-        {%- endfor %}
-    </ul>
+{% assign current = site.data.projects.featured | first %}
+<section class="home-section" aria-labelledby="home-project">
+    <div class="section-head">
+        <h2 id="home-project">Current project</h2>
+        <a href="/projects/">all projects →</a>
+    </div>
+    <a class="project-preview" href="/projects/#{{ current.name | slugify }}">
+        <strong>{{ current.name }}</strong>
+        <span>{{ current.description }}</span>
+    </a>
 </section>
 
 <section class="home-section" aria-labelledby="home-posts">
     <div class="section-head">
-        <h2 id="home-posts">Posts:</h2>
+        <h2 id="home-posts">Posts</h2>
         <a href="/posts/">all posts →</a>
     </div>
     {% include post-list.html posts=site.posts limit=3 %}
@@ -26,7 +30,7 @@ latest three notes, each with a link to all of them.
 {%- if notes.size > 0 %}
 <section class="home-section" aria-labelledby="home-notes">
     <div class="section-head">
-        <h2 id="home-notes">Notes:</h2>
+        <h2 id="home-notes">Notes</h2>
         <a href="/notes/">all notes →</a>
     </div>
     {% include notes-list.html notes=notes limit=3 %}

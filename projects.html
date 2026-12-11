@@ -1,27 +1,31 @@
 ---
 layout: default
+format: projects
 title: Projects
 ---
 <article>
     {%- include back-link.html %}
-    <h1 class="page-title">My Projects:</h1>
+    <h1 class="page-title">Projects</h1>
 
     <section class="projects__section">
-        <h2>Featured Projects:</h2>
+        <h2>Current project</h2>
         {%- for project in site.data.projects.featured %}
-        <div class="project-card">
+        {%- if forloop.index == 2 %}
+        <h2>Other projects</h2>
+        {%- endif %}
+        <div class="project-card{% unless project.description %} project-card--compact{% endunless %}" id="{{ project.name | slugify }}">
             <h3>{{ project.name }}</h3>
             {%- if project.description %}
             <p>{{ project.description }}</p>
             {%- endif %}
             {%- if project.tech %}
-            <p><strong>Tech Stack:</strong> {{ project.tech }}</p>
+            <p>Built with {{ project.tech }}</p>
             {%- endif %}
             {%- if project.status %}
-            <p><strong>Status:</strong> {{ project.status }}</p>
+            <p>{{ project.status }}</p>
+            <a href="mailto:supericzl@gmail.com?subject={{ project.name | uri_escape }}">Ask about {{ project.name }} →</a>
             {%- endif %}
             {%- if project.features %}
-            <p><strong>Key Features:</strong></p>
             <ul>
                 {%- for feature in project.features %}
                 <li>{{ feature }}</li>

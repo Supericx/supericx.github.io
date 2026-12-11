@@ -8,11 +8,11 @@ description under its title), date_format (optional).
 <ul class="toc">
     {%- for post in include.posts limit: limit %}
     <li class="toc__entry">
-        <div class="toc__row">
-            <a href="{{ post.url }}">{{ post.title }}</a>
+        <a class="toc__row" href="{{ post.url }}">
+            <span class="toc__title">{{ post.title }}</span>
             <span class="toc__leader" aria-hidden="true"></span>
             <time class="date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: date_format }}</time>
-        </div>
+        </a>
         {%- if include.summary and post.description %}
         <p class="toc__summary">{{ post.description }}</p>
         {%- endif %}
