@@ -19,9 +19,9 @@ void main() {
 }
 `;
 
-// The same for RawShaderMaterial passes, which declare their own inputs.
+// The same for GLSL 3 RawShaderMaterial passes with explicit inputs.
 export const RAW_VERTEX = /* glsl */ `
-attribute vec3 position;
+in vec3 position;
 void main() {
     gl_Position = vec4(position.xy, 0.0, 1.0);
 }
@@ -76,8 +76,9 @@ export function passMaterial(fragmentShader, uniforms) {
 
 // A half-float colour target; with depth, it also keeps a float depth
 // texture the camera passes can read.
-export function hdrTarget(width, height, withDepth) {
+export function hdrTarget(width, height, withDepth, count = 1) {
     var target = new THREE.WebGLRenderTarget(width, height, {
+        count: count,
         type: THREE.HalfFloatType,
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,

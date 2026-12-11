@@ -32,7 +32,19 @@
     }
 
     function waveSize(n) {
-        return 1 + 0.25 * Math.sin(61 * SET_ANGLE * n + 0.65) + 0.16 * Math.sin(149 * SET_ANGLE * n + 0.4);
+        var a = SET_ANGLE * n;
+        var group = 0.68 * Math.sin(47 * a + 2.1) + 0.32 * Math.sin(23 * a - 1.3);
+        var size = 1 + 0.25 * Math.sin(61 * a + 0.65) + 0.16 * Math.sin(149 * a + 0.4);
+        return size * (0.56 + 0.44 * smoothstep(-0.97, -0.09, group));
+    }
+
+    function smoothstep(lo, hi, value) {
+        var x = Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
+        return x * x * (3 - 2 * x);
+    }
+
+    function breakPower(size) {
+        return smoothstep(0.46, 0.91, size);
     }
 
     function surf() {
@@ -48,14 +60,15 @@
             var sinceBreak = t - arrival(n + i) + (6 + 10 * next) / SPEED;
             if (sinceBreak > 0) {
                 var onset = 1 - Math.exp(-sinceBreak / 0.25);
-                crash = Math.max(crash, next * onset * (0.35 + 0.65 * Math.exp(-sinceBreak / 1.8)));
+                crash = Math.max(crash, next * breakPower(next) * onset * (0.35 + 0.65 * Math.exp(-sinceBreak / 1.8)));
             }
         }
         // The last wave rushes up the sand, then slides back with a fizz.
         var size = waveSize(n);
         var sinceShore = atSand - arrival(n);
         // The last wave's roar dies away as it turns into the swash.
-        crash = Math.max(crash, size * 0.35 * Math.exp(-sinceShore / 0.8));
+        crash = Math.max(crash, size * breakPower(size) * 0.35 * Math.exp(-sinceShore / 0.8));
+        size *= 0.2 + 0.8 * breakPower(size);
         var swash = size * (1 - Math.exp(-sinceShore / 0.15)) * Math.exp(-sinceShore / 1.2);
         var fizz = size * Math.min(1, Math.max(0, (sinceShore - 0.8) / 0.8)) * Math.exp(-sinceShore / 2.5);
         return { crash: crash, swash: swash, fizz: fizz };

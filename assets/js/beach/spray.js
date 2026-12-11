@@ -97,7 +97,7 @@ void main() {
     }
     if (age < 0.0) { hide(); return; }
     float size = waveSize(n);
-    float strength = 0.26 + 0.74 * breakStrength(n, vec2(x, SHORE + brk));
+    float strength = breakingSection(n, x, size, delay);
     if (seed.z > strength * size * 0.8 * uAmount) {
         hide();
         return;

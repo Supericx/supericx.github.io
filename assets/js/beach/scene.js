@@ -28,6 +28,7 @@ uniform float uRain;
 uniform float uFog;
 uniform float uWind;
 uniform sampler2D uFoamMap;       // surface and transport grid, from foam.js
+uniform sampler2D uFlowMap;       // drift, return current and local agitation
 // The camera (three.js), including this frame's jitter.
 uniform mat4 uProjectionInverse;
 uniform mat4 uCameraWorld;

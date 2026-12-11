@@ -264,6 +264,7 @@ function start() {
         uFog: { value: 0 },
         uWind: { value: 0 },
         uFoamMap: { value: null },
+        uFlowMap: { value: null },
         uProjectionInverse: { value: new THREE.Matrix4() },
         uCameraWorld: { value: new THREE.Matrix4() },
         uViewProjection: { value: new THREE.Matrix4() },
@@ -577,7 +578,6 @@ function start() {
 
         // A still also needs the surface geometry for the current wave.
         foam.update(animate ? dt : 0);
-        uniforms.uFoamMap.value = foam.texture();
         gulls.update(t, gullsAbout);
         renderer.setRenderTarget(sceneTarget);
         renderer.render(world, camera);
