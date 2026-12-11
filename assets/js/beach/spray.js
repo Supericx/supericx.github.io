@@ -45,11 +45,10 @@ void hide() {
 
 void main() {
     float x = (seed.x - 0.5) * ${WIDTH.toFixed(1)};
-    float offset = surfOffset(x);
     float delay = seed.y * 0.6;          // spray keeps coming off the lip as the wave pours over
 
     // Of the waves around now, the one whose break this droplet belongs to.
-    float base = floor((uTime * SURF_SPEED + offset + 16.0) / SURF_LENGTH);
+    float base = floor((uTime + 16.0 / SURF_SPEED) / SURF_PERIOD);
     float age = -1.0;
     float n = 0.0;
     float brk = 0.0;
@@ -57,7 +56,7 @@ void main() {
         float wave = base + float(k);
         float b = breakDistance(wave, x);
         // The moment its crest reached the break point.
-        float broke = (SURF_LENGTH * wave - b - offset) / SURF_SPEED;
+        float broke = arrival(wave, x) - b / SURF_SPEED;
         float a = uTime - broke - delay;
         if (a >= 0.0 && a < LIFE) {
             age = a;
@@ -65,9 +64,10 @@ void main() {
             brk = b;
         }
     }
+    if (age < 0.0) { hide(); return; }
     float size = waveSize(n);
-    float strength = breakStrength(n, vec2(x, SHORE + brk));
-    if (age < 0.0 || seed.z > strength * size * 0.8 * uAmount) {
+    float strength = 0.26 + 0.74 * breakStrength(n, vec2(x, SHORE + brk));
+    if (seed.z > strength * size * 0.8 * uAmount) {
         hide();
         return;
     }
@@ -77,10 +77,11 @@ void main() {
     // fall under full gravity, with only a little air drag.
     float sideways = seed.w - 0.5;
     float back = fract(seed.y * 13.7);
-    vec3 start = vec3(x + sideways * 0.8, SEA_LEVEL + 0.35 * size, SHORE + brk - SURF_SPEED * delay);
+    vec2 lip = vec2(x + sideways * 0.32, SHORE + brk - SURF_SPEED * delay + 0.48);
+    vec3 start = vec3(lip.x, SEA_LEVEL + surfHeight(lip, uTime - age), lip.y);
     vec3 velocity = vec3(sideways * 0.7,
                          (1.2 + 1.8 * fract(seed.z * 7.31)) * size,
-                         mix(-1.8, 1.0 + 2.2 * uWind, back));
+                         mix(-3.4, 0.6 + 2.2 * uWind, back));
     float drag = 0.6;
     vec3 p = start + velocity * (1.0 - exp(-drag * age)) / drag;
     p.y -= 4.9 * age * age;

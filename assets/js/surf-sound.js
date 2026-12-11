@@ -2,10 +2,8 @@
  * The sound of the surf, made in the browser from filtered noise and timed
  * to the waves that the beach (assets/js/beach/) draws.
  *
- * Straight ahead (x = 0) the beach runs its surf on a 9-second clock: a bore
- * of whitewater reaches the shore whenever (wall-clock seconds % 3600) / 9
- * passes a whole number. So, from the clock alone, each wave can be heard
- * breaking out at sea, roaring in, rushing up the sand and fizzing back.
+ * Each wave has its own arrival time and amplitude. The same sequence
+ * drives the visible breaker, the rush up the sand and the fizz on return.
  * When it rains (window.Beach.rain()), a patter of rain joins in.
  *
  * Off until the visitor turns it on (window.SurfSound.toggle()); the choice
@@ -18,46 +16,44 @@
     var AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
 
-    // Must match SURF_PERIOD and SURF_LENGTH in assets/js/beach/glsl.js.
+    // Centreline schedule shared with arrival(), waveSize() and swashAt()
+    // in assets/js/beach/glsl.js. Times and distances are seconds and metres.
     var PERIOD = 9;
-    var LENGTH = 27;
+    var SPEED = 3;
+    var SET_ANGLE = 2 * Math.PI / 400;
     var VOLUME = 0.5;
 
     function clock() {
         return (Date.now() / 1000) % 3600;
     }
-    function fract(x) {
-        return x - Math.floor(x);
-    }
-    // hash() and waveSize() from the shader, so a big wave sounds big.
-    function hash(x, y) {
-        var qx = fract(x * 0.1031);
-        var qy = fract(y * 0.1031);
-        var qz = qx;
-        var d = qx * (qy + 33.33) + qy * (qz + 33.33) + qz * (qx + 33.33);
-        qx += d;
-        qy += d;
-        qz += d;
-        return fract((qx + qy) * qz);
-    }
-    function waveSize(n) {
-        return 0.6 + 0.8 * hash(n, 1.7);
+
+    function arrival(n) {
+        return PERIOD * n + 1.22 * Math.sin(93 * SET_ANGLE * n) + 0.53 * Math.sin(171 * SET_ANGLE * n);
     }
 
-    // How loud each part of the sound is right now, 0..~1.4.
+    function waveSize(n) {
+        return 1 + 0.25 * Math.sin(61 * SET_ANGLE * n + 0.65) + 0.16 * Math.sin(149 * SET_ANGLE * n + 0.4);
+    }
+
     function surf() {
-        var psi = clock() / PERIOD;
-        var f = fract(psi);
-        var n = Math.floor(psi);
-        // The next wave breaks roughly where breakDistance() puts it.
-        var next = waveSize(n + 1);
-        var sinceBreak = (f - (1 - (6 + 10 * next) / LENGTH)) * PERIOD;
-        var crash = sinceBreak > 0
-            ? next * (1 - Math.exp(-sinceBreak / 0.25)) * (0.35 + 0.65 * Math.exp(-sinceBreak / 1.8))
-            : 0;
+        var t = clock();
+        var atSand = t - 0.8 / SPEED;
+        var n = Math.round(atSand / PERIOD);
+        if (atSand < arrival(n)) n--;
+        // A short set can have a second crest breaking offshore before
+        // the first one reaches the sand. Include both in the roar.
+        var crash = 0;
+        for (var i = 1; i <= 2; i++) {
+            var next = waveSize(n + i);
+            var sinceBreak = t - arrival(n + i) + (6 + 10 * next) / SPEED;
+            if (sinceBreak > 0) {
+                var onset = 1 - Math.exp(-sinceBreak / 0.25);
+                crash = Math.max(crash, next * onset * (0.35 + 0.65 * Math.exp(-sinceBreak / 1.8)));
+            }
+        }
         // The last wave rushes up the sand, then slides back with a fizz.
         var size = waveSize(n);
-        var sinceShore = f * PERIOD;
+        var sinceShore = atSand - arrival(n);
         // The last wave's roar dies away as it turns into the swash.
         crash = Math.max(crash, size * 0.35 * Math.exp(-sinceShore / 0.8));
         var swash = size * (1 - Math.exp(-sinceShore / 0.15)) * Math.exp(-sinceShore / 1.2);

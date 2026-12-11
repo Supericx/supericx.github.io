@@ -67,18 +67,12 @@ void main() {
         vec3 onSand = ro + rd * tSand;
         if (tSand > 0.0 && onSand.z < SHORE) {
             dist = tSand;
-            float intoWater = onSand.z - waterLine(onSand.x, t);
-            if (intoWater < 0.0) {
-                col = shadeSand(onSand, rd, dist);
-            } else {
-                float depth = SWASH_DEPTH * smoothstep(0.0, 1.5, intoWater);
-                col = shadeWater(onSand, rd, dist, depth, intoWater, t);
-            }
+            col = shadeShore(onSand, rd, dist, t, SWASH_DEPTH);
         } else {
             dist = marchSurf(ro, rd, (SEA_LEVEL - ro.y) / rd.y, t);
             vec3 onSea = ro + rd * dist;
             float depth = onSea.y + SLOPE * onSea.z + SWASH_DEPTH;
-            col = shadeWater(onSea, rd, dist, depth, onSea.z - waterLine(onSea.x, t), t);
+            col = shadeWater(onSea, rd, dist, depth, swashAt(onSea.x, t), t);
             vec4 mist = spray(ro, rd, dist, t);
             col = mix(col, mist.rgb, mist.a);
         }
