@@ -1070,43 +1070,13 @@ html.zen-idle * {
 
 
 // ===================
-// PAGE TRANSITIONS
+// NAVIGATION AND REDUCED MOTION
 // ===================
 
-// The paper moves in the document. No full-screen snapshot covers the
-// running WebGL canvas, and the lower page never translates or scales.
+// Keep content aligned when switching between short and long pages.
 html { scrollbar-gutter: stable; }
 .paper:focus { outline: none; }
-.sheet.departing, .fold-shadow {
-    pointer-events: none;
-    z-index: 2;
-    user-select: none;
-}
-.sheet.departing, .sheet.underneath { transition: none; }
-.sheet.turning { z-index: 3; }
-.sheet.turning::before, .sheet.turning::after { display: none; }
-.fold-shadow {
-    z-index: 4;
-    filter: drop-shadow(-4px 7px 11px rgba(54, 35, 15, 0.24)) drop-shadow(2px 2px 2px rgba(54, 35, 15, 0.13));
-}
-.fold-shadow > div {
-    position: absolute;
-    inset: 0;
-    background-color: var(--color-paper);
-    background-image:
-        linear-gradient(var(--direction),
-            #8f826c var(--crease),
-            #e3d9ca calc(var(--crease) + 1px),
-            #fffefa calc(var(--crease) + var(--span) * .11),
-            #fffefa calc(var(--crease) + var(--span) * .25),
-            #f7f2eb calc(var(--crease) + var(--span) * .59),
-            #eae1d6 calc(var(--crease) + var(--span) * .89),
-            #fcf9f0 calc(var(--crease) + var(--span))),
-        linear-gradient(var(--paper-light, #fff), var(--paper-light, #fff)),
-        $paper-grain;
-    background-size: 100% 100%, 100% 100%, 300px 300px;
-    background-blend-mode: multiply;
-}
+
 @media (prefers-reduced-motion: reduce) {
     .scene.is-arriving { animation: none; }
     .header, .sheet, .scene-panel, .zen-dock, html.zen .header, html.zen .sheet,

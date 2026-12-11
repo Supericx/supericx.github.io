@@ -3,7 +3,6 @@
 // Keep the canvas, sound, settings and header alive while replacing only the
 // paper. Ordinary links still work on first load and without this module.
 import { trackReading } from './reading.js?v={{ site.time | date: "%s" }}';
-import { finishTurn, turnPage } from './turn.js?v={{ site.time | date: "%s" }}';
 
 let sheet = document.querySelector('.wrapper > .sheet');
 let page = new URL(location.href);
@@ -54,22 +53,16 @@ function updateHead(doc) {
 }
 
 function display(doc, url, target) {
-    finishTurn();
     const next = doc.querySelector('.wrapper > .sheet');
-    const returning = target !== undefined ? target < entry :
-        url.pathname === '/' || sheet.querySelector('.back-link')?.pathname === url.pathname;
-    const rect = sheet.getBoundingClientRect();
-    const old = sheet;
     changeEntry(url, target);
     const dialog = document.querySelector('.share-dialog[open]');
     if (dialog) dialog.close();
-    old.replaceWith(next);
+    sheet.replaceWith(next);
     sheet = next;
     updateHead(doc);
     restoreScroll();
     trackReading(next);
     next.querySelector('main').focus({preventScroll: true});
-    turnPage(old, rect, next, returning);
 }
 
 async function visit(url, target) {
@@ -120,11 +113,9 @@ addEventListener('popstate', event => {
     const url = new URL(location.href);
     const target = event.state?.paperEntry;
     if (url.pathname !== page.pathname) return visit(url, target ?? 0);
-    finishTurn();
     changeEntry(url, target, true);
     if (target !== undefined) restoreScroll();
 });
 addEventListener('pagehide', () => {
     if (request) request.abort();
-    finishTurn();
 });
