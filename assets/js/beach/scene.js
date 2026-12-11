@@ -12,7 +12,6 @@
  */
 import * as THREE from 'three';
 import { COMMON, SKY, SURF, SHADING } from './glsl.js?v={{ site.time | date: '%s' }}';
-import { FOAM_MIN, FOAM_SIZE } from './foam.js?v={{ site.time | date: '%s' }}';
 import { VERTEX, TO_SCENE } from './util.js?v={{ site.time | date: '%s' }}';
 
 const HEADER = /* glsl */ `
@@ -28,21 +27,11 @@ uniform float uCloud;             // cloud cover: 0.35 is a few clouds, 1 overca
 uniform float uRain;
 uniform float uFog;
 uniform float uWind;
-uniform sampler2D uFoamMap;       // lingering foam, from foam.js
+uniform sampler2D uFoamMap;       // surface and transport grid, from foam.js
 // The camera (three.js), including this frame's jitter.
 uniform mat4 uProjectionInverse;
 uniform mat4 uCameraWorld;
 uniform mat4 uViewProjection;
-`;
-
-const FOAM_LOOKUP = /* glsl */ `
-// Foam left behind by earlier waves, drifting on the water (foam.js).
-float lingeringFoam(vec2 p) {
-    vec2 uv = (p - vec2(${FOAM_MIN[0].toFixed(1)}, ${FOAM_MIN[1].toFixed(1)}))
-        / vec2(${FOAM_SIZE[0].toFixed(1)}, ${FOAM_SIZE[1].toFixed(1)});
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
-    return texture2D(uFoamMap, uv).r;
-}
 `;
 
 const MAIN = /* glsl */ `
@@ -60,19 +49,10 @@ void main() {
     if (rd.y >= 0.0) {
         col = sky(rd, true);
     } else {
-        // The swash is a sheet a few centimetres deep over the sand, which
-        // joins the open sea (offset by the same few centimetres) at the shore.
-        const float SWASH_DEPTH = 0.06;
-        float tSand = -ro.y / (rd.y + SLOPE * rd.z);
-        vec3 onSand = ro + rd * tSand;
-        if (tSand > 0.0 && onSand.z < SHORE) {
-            dist = tSand;
-            col = shadeShore(onSand, rd, dist, t, SWASH_DEPTH);
-        } else {
-            dist = marchSurf(ro, rd, (SEA_LEVEL - ro.y) / rd.y, t);
-            vec3 onSea = ro + rd * dist;
-            float depth = onSea.y + SLOPE * onSea.z + SWASH_DEPTH;
-            col = shadeWater(onSea, rd, dist, depth, swashAt(onSea.x, t), t);
+        dist = marchBeach(ro, rd);
+        vec3 hit = ro + rd * dist;
+        col = shadeBeach(hit, rd, dist, t);
+        if (hit.z > SHORE) {
             vec4 mist = spray(ro, rd, dist, t);
             col = mix(col, mist.rgb, mist.a);
         }
@@ -103,7 +83,7 @@ void main() {
 export function createScenePass(uniforms) {
     return new THREE.ShaderMaterial({
         vertexShader: VERTEX,
-        fragmentShader: HEADER + COMMON + TO_SCENE + SKY + SURF + FOAM_LOOKUP + SHADING + MAIN,
+        fragmentShader: HEADER + COMMON + TO_SCENE + SKY + SURF + SHADING + MAIN,
         uniforms: uniforms,
         // Always drawn, and it writes the depth everything else is tested against.
         depthTest: true,

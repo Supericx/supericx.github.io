@@ -5,13 +5,10 @@
 /*
  * Spray: droplets thrown off the breaking waves.
  *
- * Each droplet has its own spot along the beach. When the wave there breaks
- * (the same clock as the scene, so they agree), the droplet is thrown off
- * the lip, forward with the plunging water or up and back on the wind, and
- * falls back under full gravity within a second or so, as seawater does. Its position is worked out from
- * the time alone, so nothing has to be stored between frames. They are
- * placed with the three.js camera and depth-tested against the water, so a
- * nearer wave hides the spray behind it.
+ * Each droplet has a spot along the beach. Some launch from the breaking
+ * lip and others from the rolling head as it runs ashore. Reconstruct
+ * the launch position from the wave clock, then let each droplet fall
+ * under gravity. The scene depth hides it when it hits the water again.
  */
 import * as THREE from 'three';
 import { COMMON, SURF } from './glsl.js?v={{ site.time | date: '%s' }}';
@@ -43,7 +40,41 @@ void hide() {
     vAlpha = 0.0;
 }
 
+// Small splashes just ahead of the foam. Sample the wave at launch time
+// so a bead in flight is independent of the changing water beneath it.
+void splash() {
+    float cycle = uTime * 3.0 + seed.y;
+    vec2 random = hash2(vec2(floor(cycle), seed.z * 71.0));
+    float x = (seed.x - 0.5) * 24.0 + random.x - 0.5;
+    float age = fract(cycle) / 3.0;
+    float launch = uTime - age;
+    Swash wash = swashAt(x, launch);
+    float until = wash.period - wash.age;
+    bool incoming = until < 3.6;
+    float speed = incoming ? SURF_SPEED : -wash.velocity;
+    if (speed < 0.48) { hide(); return; }
+    float front = incoming ? restingLine(x) + SURF_SPEED * until : wash.line;
+    vec2 lip = vec2(x, front + 0.08 + 0.32 * seed.w);
+    Breaker wave = breakerAt(lip, launch, wavesAt(lip, launch), wash);
+    float energy = smoothstep(0.22, 0.98, wave.foam) * (speed / SURF_SPEED);
+    if (incoming) energy *= 1.0 - smoothstep(2.4, 3.6, until);
+    if (energy < 0.02) { hide(); return; }
+
+    float r = random.y;
+    float level = max(-SLOPE * lip.y, SEA_LEVEL) + surfHeight(lip, launch);
+    vec3 p = vec3(x, level + energy * (0.064 + 0.084 * seed.w), lip.y);
+    p += vec3((seed.w - 0.5) * 1.45, (0.41 + r) * energy, -speed - 1.35 * seed.w) * age;
+    p.y -= 4.9 * age * age;
+    vec4 viewPosition = viewMatrix * vec4(toScene(p), 1.0);
+    gl_Position = projectionMatrix * viewPosition;
+    gl_PointSize = clamp((0.007 + 0.018 * r) * uRes.y / -viewPosition.z, 1.2, 3.8);
+    float life = smoothstep(0.0, 0.038, age) * (1.0 - smoothstep(0.12, 0.32, age));
+    vColor = uLight * 1.36;
+    vAlpha = life * energy * uAmount * 0.46 * exp(-uFog * lip.y);
+}
+
 void main() {
+    if (seed.z > 0.82) { splash(); return; }
     float x = (seed.x - 0.5) * ${WIDTH.toFixed(1)};
     float delay = seed.y * 0.6;          // spray keeps coming off the lip as the wave pours over
 
@@ -77,7 +108,8 @@ void main() {
     // fall under full gravity, with only a little air drag.
     float sideways = seed.w - 0.5;
     float back = fract(seed.y * 13.7);
-    vec2 lip = vec2(x + sideways * 0.32, SHORE + brk - SURF_SPEED * delay + 0.48);
+    Lip section = lipAt(x, n, uTime - age, delay);
+    vec2 lip = vec2(x, SHORE + brk - SURF_SPEED * delay + section.crest);
     vec3 start = vec3(lip.x, SEA_LEVEL + surfHeight(lip, uTime - age), lip.y);
     vec3 velocity = vec3(sideways * 0.7,
                          (1.2 + 1.8 * fract(seed.z * 7.31)) * size,

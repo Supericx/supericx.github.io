@@ -8,7 +8,7 @@
  * There are no images or video.
  *
  * Each frame:
- *   foam.js   steps the lingering-foam simulation over the surf zone;
+ *   foam.js   builds the beach surface and carries foam between frames;
  *   scene.js  ray-traces sky, sea, surf and sand into an HDR target, with
  *             rays from the three.js camera, writing true depth;
  *   gulls.js, spray.js and rain.js draw the birds, droplets and rain into
@@ -491,6 +491,7 @@ function start() {
 
     function applyQuality() {
         var q = QUALITY[level];
+        foam.setQuality(level);
         uniforms.uSurfSteps.value = q.surfSteps;
         uniforms.uSpraySteps.value = q.spraySteps;
         uniforms.uDetail.value = q.detail;
@@ -574,7 +575,8 @@ function start() {
         uniforms.uCameraWorld.value.copy(camera.matrixWorld);
         uniforms.uViewProjection.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
 
-        if (animate) foam.update(dt);
+        // A still also needs the surface geometry for the current wave.
+        foam.update(animate ? dt : 0);
         uniforms.uFoamMap.value = foam.texture();
         gulls.update(t, gullsAbout);
         renderer.setRenderTarget(sceneTarget);
