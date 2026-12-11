@@ -125,12 +125,18 @@ ul {
     z-index: -1;
     view-transition-name: scene;
 }
+// Hidden while its shaders compile on the first page of a visit, then
+// fades in.
+.scene.is-compiling {
+    opacity: 0;
+}
 .scene.is-arriving {
-    animation: fade-in 1.2s ease both;
+    animation: scene-in 1.2s ease both;
 }
 
-@keyframes fade-in {
+@keyframes scene-in {
     from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .wrapper {

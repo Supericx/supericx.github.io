@@ -292,6 +292,8 @@ export function createPost(renderer, sharedUniforms) {
     }
 
     return {
+        // The passes' scenes, for compiling their shaders ahead of time.
+        scenes: [smooth, focus, bright, down, up, finish].map(function (pass) { return pass.scene; }),
         resize: resize,
         // Forget the last frame (after a jump: resize, a gap, a still).
         reset: function () {
@@ -322,7 +324,8 @@ export function createPost(renderer, sharedUniforms) {
             u.uImage.value = out.texture;
             u.uOverlay.value = overlay.texture;
             u.uTexel.value.set(1 / width, 1 / height);
-            u.uRadius.value = height * 0.009;
+            // (With focus off, the pass only lays the rain over the picture.)
+            u.uRadius.value = options.focus === false ? 0 : height * 0.009;
             focus.render(focused);
 
             // 3. Bloom: down the chain, then back up.

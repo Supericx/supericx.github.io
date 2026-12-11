@@ -189,7 +189,9 @@ float oceanWaves(vec2 p, float t, float dist) {
     float k = 0.25;
     for (int i = 0; i < WAVES; i++) {
         float fi = float(i);
-        float angle = sin(fi * 2.4) * mix(0.25, 1.1, fi / float(WAVES));
+        // Even the longest waves come from a spread of directions, so their
+        // crests cross instead of lining up in regular bands.
+        float angle = sin(fi * 2.4) * mix(0.6, 1.2, fi / float(WAVES));
         vec2 dir = vec2(sin(angle), -cos(angle));
         float phase = dot(dir, p) * k - t * sqrt(9.81 * k) + fi * 1.7;
         float wave = exp(sin(phase) - 1.0);
@@ -221,7 +223,8 @@ const float SURF_LENGTH = 27.0;         // SURF_PERIOD * SURF_SPEED
 // It is exactly 0 at x = 0 (gradient noise is 0 on whole-number points), so
 // surf-sound.js can time the waves straight ahead from the clock alone.
 float surfOffset(float x) {
-    return 0.07 * x + 3.0 * gnoise(vec2(x * 0.025, 4.0));
+    // (Both noises are 0 at x = 0, which surf-sound.js relies on.)
+    return 0.07 * x + 3.0 * gnoise(vec2(x * 0.025, 4.0)) + 1.5 * gnoise(vec2(x * 0.08, 9.0));
 }
 
 // Whole numbers are crests. It grows with time and with distance from
@@ -251,13 +254,15 @@ float breakStrength(float n, vec2 p) {
 // show their faces; further out it is flat, with waves drawn in its normals.
 const float WAVE_TOP = 0.75;            // no wave stands taller than this above sea level
 const float SURF_REACH = 70.0;          // metres from shore that have real waves
-const int SURF_STEPS = 24;
+// Steps when marching the surf: set by the quality level (main.js), up to 32.
+uniform int uSurfSteps;
 
 // Height (m) of the surf above sea level. Swell builds as it nears its break
 // point, its shoreward face steepening; once broken it runs in as a lower
 // bore, a steep turbulent front with a long settling tail, and flattens out
 // over the last few metres to meet the swash.
-float surfHeight(vec2 p, float t) {
+float surfHeightAmp(vec2 p, float t, out float amp) {
+    amp = 0.0;
     float fromShore = p.y - SHORE;
     if (fromShore <= 0.0 || fromShore >= SURF_REACH) return 0.0;
     float psi = surfPhase(p, t);
@@ -267,14 +272,25 @@ float surfHeight(vec2 p, float t) {
     float brk = breakDistance(n, p.x);
     float shoal = 1.0 - smoothstep(brk, brk + 45.0, fromShore);
     float broken = 1.0 - smoothstep(brk - 2.0, brk + 0.5, fromShore);
-    float amp = 0.5 * size * mix(mix(0.25, 1.0, shoal), 0.5 * smoothstep(0.0, brk, fromShore), broken);
-    float front = mix(mix(0.08, 0.025, shoal), 0.02, broken);
-    float back = mix(0.16, 0.13, shoal);
+    // Each wave is higher in some stretches of the shore than others, so
+    // its crest is never one long even line: one section curls over while
+    // its neighbours are still rising or already flattening out.
+    size *= 0.15 + 1.1 * smoothstep(-0.35, 0.35, gnoise(vec2(p.x * 0.06, n * 1.7 + 3.0)) + 0.5 * gnoise(vec2(p.x * 0.17, n * 2.9)));
+    amp = 0.5 * size * mix(mix(0.15, 1.0, shoal), 0.5 * smoothstep(0.0, brk, fromShore), broken)
+        * smoothstep(0.0, 4.0, fromShore) * (1.0 - smoothstep(SURF_REACH - 25.0, SURF_REACH, fromShore));
+    // Far out the swell is low and broad, a long rounded hump; it steepens
+    // into a sharp face only as it nears the break.
+    float front = mix(mix(0.2, 0.025, shoal * shoal), 0.02, broken);
+    float back = mix(0.24, 0.13, shoal);
     float x = g / (g < 0.0 ? front : back);
     float profile = exp(-x * x);
     if (g > 0.0) profile = mix(profile, exp(-g / 0.12) * (1.0 - smoothstep(0.3, 0.5, g)), broken);
-    return amp * profile * smoothstep(0.0, 4.0, fromShore)
-        * (1.0 - smoothstep(SURF_REACH - 15.0, SURF_REACH, fromShore));
+    return amp * profile;
+}
+
+float surfHeight(vec2 p, float t) {
+    float amp;
+    return surfHeightAmp(p, t, amp);
 }
 
 // Where a ray first meets the surf: march through the band of water the
@@ -287,8 +303,9 @@ float marchSurf(vec3 ro, vec3 rd, float tFlat, float t) {
     float prevT = t0;
     vec3 p = ro + rd * t0;
     float prevD = p.y - SEA_LEVEL - surfHeight(p.xz, t);
-    for (int i = 1; i <= SURF_STEPS; i++) {
-        float tt = mix(t0, t1, float(i) / float(SURF_STEPS));
+    for (int i = 1; i <= 32; i++) {
+        if (i > uSurfSteps) break;
+        float tt = mix(t0, t1, float(i) / float(uSurfSteps));
         p = ro + rd * tt;
         float d = p.y - SEA_LEVEL - surfHeight(p.xz, t);
         if (d < 0.0) return prevT + (tt - prevT) * prevD / (prevD - d);
@@ -339,6 +356,11 @@ float waterLine(float x, float t) {
 
 // Shading the water and sand, and the spray between (scene only).
 export const SHADING = /* glsl */ `
+// Set by the quality level (main.js): steps through the spray, and fine
+// detail such as the bubbles in foam (1 on, 0 off).
+uniform int uSpraySteps;
+uniform float uDetail;
+
 // Foam as a body: dense where fresh, thinning to lace and rafts. density
 // 0..1+. Returns (opacity, thickness, brightness):
 // - opacity: thin foam is see-through, thick foam hides the water;
@@ -354,7 +376,7 @@ vec3 foamBody(vec2 p, float t, float density, float dist) {
     float clump = fbm(q * 0.35 + vec2(0.0, t * 0.06)) * 0.5 + 0.5;
     float d = density * mix(0.25, 1.5, clump * clump);
     // Thinning foam breaks up into separate rafts and streaks rather than
-    // an even net; fresh foam stays whole.
+    // an even net, with clear water between; fresh foam stays whole.
     d *= mix(smoothstep(0.5, 0.75, clump), 1.0, smoothstep(0.8, 1.2, density));
     float far = smoothstep(5.0, 28.0, dist);
     if (far >= 1.0) return vec3(min(d, 1.0) * 0.6, smoothstep(0.3, 1.0, d), 0.85);
@@ -373,7 +395,7 @@ vec3 foamBody(vec2 p, float t, float density, float dist) {
     cover = max(cover, smoothstep(0.9, 1.4, d));
 
     // Bubbles: fine cells shade the surface; thick tops are brightest.
-    float bubbles = smoothstep(0.0, 0.18, cellEdge(q * 11.0 + 7.7, t * 0.6));
+    float bubbles = uDetail > 0.5 ? smoothstep(0.0, 0.18, cellEdge(q * 11.0 + 7.7, t * 0.6)) : 1.0;
     float brightness = mix(0.7, 1.0, thickness) * mix(0.86, 1.0, bubbles);
     float opacity = cover * mix(0.55, 1.0, thickness);
 
@@ -384,19 +406,22 @@ vec3 foamBody(vec2 p, float t, float density, float dist) {
 
 // Normal of the sea: the surf's shape plus wind chop. swell is the surf's
 // height in metres.
-vec3 seaNormal(vec2 p, float t, float dist, out float swell) {
+vec3 seaNormal(vec2 p, float t, float dist, out float swell, out float swellAmp) {
     float e = 0.03 + dist * 0.002;
     float height = oceanWaves(p, t, dist);
     float hx = oceanWaves(p + vec2(e, 0.0), t, dist);
     float hz = oceanWaves(p + vec2(0.0, e), t, dist);
-    // Wind slicks: drifting patches where the chop calms and the sea goes glassy.
-    float calm = smoothstep(-0.3, 0.45, fbm(p * 0.012 + vec2(t * 0.004, 3.0)));
-    vec2 chop = vec2(height - hx, height - hz) * WAVE_HEIGHT / e * mix(1.0, 0.4, calm * (1.0 - uWind));
+    // Wind patches: gusts roughen the water in drifting patches, and slicks
+    // between them go glassy.
+    float calm = smoothstep(-0.3, 0.45, fbm(p * 0.008 + vec2(t * 0.004, 3.0)));
+    float gust = smoothstep(0.1, 0.6, fbm(p * 0.02 + vec2(-t * 0.01, 7.0)));
+    vec2 chop = vec2(height - hx, height - hz) * WAVE_HEIGHT / e
+        * mix(1.0, 0.3, calm * (1.0 - uWind)) * (1.0 + 0.35 * gust);
     // Rain pocks the surface with tiny ripples.
     chop += uRain * 0.12 * exp(-dist * 0.05) * vec2(gnoise(p * 9.0 + t * 3.0), gnoise(p * 9.0 - t * 3.0 + 7.0));
     chop *= 0.55 + 0.45 * exp(-dist * 0.003);
     float e2 = 0.05 + dist * 0.002;
-    swell = surfHeight(p, t);
+    swell = surfHeightAmp(p, t, swellAmp);
     vec2 surf = vec2(swell - surfHeight(p + vec2(e2, 0.0), t), swell - surfHeight(p + vec2(0.0, e2), t)) / e2;
     vec2 slope = chop + surf;
     return normalize(vec3(slope.x, 1.0, slope.y));
@@ -427,8 +452,18 @@ vec3 sandAlbedo(vec2 p, float dist);
 // the distance (along z) past the current water line.
 vec3 shadeWater(vec3 p, vec3 rd, float dist, float depth, float intoWater, float t) {
     float height;                       // the surf's height here, metres
-    vec3 n = seaNormal(p.xz, t, dist, height);
-    vec3 ripple = normalize(vec3(gnoise(p.xz * 3.0 + t) * 0.08, 1.0, gnoise(p.xz * 3.0 - t + 5.0) * 0.08));
+    float amp;                          // and the height of its crest
+    vec3 n = seaNormal(p.xz, t, dist, height, amp);
+    // On a standing wave face, water draining down it leaves fine streaks.
+    float rel = height / max(amp, 0.02);           // 0 at its foot, 1 at the crest
+    float face = smoothstep(0.05, 0.5, -n.z) * smoothstep(0.12, 0.3, amp);
+    float streaks = gnoise(vec2(p.x * 7.0, rel * 3.0 - t * 1.5)) + 0.5 * gnoise(vec2(p.x * 19.0, rel * 6.0 - t * 2.0));
+    n = normalize(n + vec3(streaks * 0.12 * face, 0.0, 0.0));
+    // In the thin sheet on the sand the ripples are faint, and run across the
+    // flow as it drains back out (their slopes mostly along z).
+    float sheet = smoothstep(0.0, 0.3, depth);
+    vec2 flow = vec2(p.x * 1.2, p.z * 3.5 - t * 1.4);
+    vec3 ripple = normalize(vec3(gnoise(flow) * 0.012 * sheet, 1.0, gnoise(flow + 5.0) * 0.045 * sheet));
     n = normalize(mix(ripple, n, smoothstep(0.02, 0.6, depth)));
     float cosView = max(dot(n, -rd), 0.0);
     vec3 r = reflect(rd, n);
@@ -451,11 +486,14 @@ vec3 shadeWater(vec3 p, vec3 rd, float dist, float depth, float intoWater, float
     // Light through thin water: a wave's face glows green-blue towards its
     // crest, brightest with the sun behind it.
     // How thin: the face thins towards its crest, and tall waves glow more.
-    float thin = smoothstep(0.08, 0.6, height) * smoothstep(0.05, 0.5, -n.z);
-    thin *= 0.55 + 0.45 * gnoise(p.xz * vec2(0.15, 0.5) + vec2(t * 0.1, 0.0));
+    // Only the upper part of a face is thin enough to glow; its foot is deep
+    // water and darkens.
+    float thin = smoothstep(0.55, 0.95, rel) * face;
+    thin *= 0.6 + 0.4 * gnoise(p.xz * vec2(0.3, 0.5) + vec2(t * 0.1, 0.0));
     float backlit = 0.3 + 1.6 * pow(max(dot(rd, uSunDir), 0.0), 4.0);
     vec3 glow = vec3(0.04, 0.24, 0.21) * (amb * 1.3 + sunLight * backlit);
-    body = mix(body, glow, clamp(thin, 0.0, 1.0) * 0.75);
+    body *= 1.0 - 0.35 * (1.0 - rel) * face;
+    body = mix(body, glow, clamp(thin, 0.0, 1.0) * 0.7);
 
     vec3 col = mix(body, sky(r, false), min(fresnel(cosView), 0.6));
 
@@ -472,14 +510,43 @@ vec3 shadeWater(vec3 p, vec3 rd, float dist, float depth, float intoWater, float
     float roll = smoothstep(0.0, 0.08, intoWater) * (1.0 - smoothstep(0.25, 0.7, intoWater))
         * (0.8 + 0.4 * gnoise(vec2(p.x * 0.9, 2.3)));
     float behind = smoothstep(0.1, 0.4, intoWater) * (1.0 - smoothstep(0.6, 2.4, intoWater));
-    float leadingEdge = max(roll * 1.5, behind * 1.05);
+    float leadingEdge = max(roll * 1.3, behind * 0.7);
+    // Thickest as the water rushes up; it thins out as the water drains back.
+    float rush = fract((t * SURF_SPEED + surfOffset(p.x)) / SURF_LENGTH);
+    leadingEdge *= mix(1.0, 0.5, smoothstep(0.2, 0.6, rush) * (1.0 - smoothstep(0.85, 1.0, rush)));
     // Fresh whitewater from the shader, foam that lingers and drifts from the
     // simulation (foam.js), and the swash's frothy edge.
-    float density = max(max(surfFoam(p.xz, t), lingeringFoam(p.xz) * 1.15), leadingEdge * 1.1);
-    // Lay the foam's pattern along the surface, so it isn't squashed on a
-    // steep wave face.
-    vec2 foamAt = vec2(p.x, p.z + 1.5 * max(p.y - SEA_LEVEL, 0.0));
-    vec3 foam = foamBody(foamAt, t, density, dist);
+    // The foam's pattern travels with the water that carries it: fresh
+    // whitewater with the bore that made it, the swash's edge with the front
+    // as it runs up and drains (stringy, drawn out along it), and lingering
+    // foam where the current has taken it (foam.js moves that). Each wave's
+    // foam has its own pattern. On a steep face the pattern is laid along
+    // the surface, so it isn't squashed.
+    // (Counted from the nearest crest, so where one wave's pattern hands over
+    // to the next is halfway between them, where its foam is thinnest.)
+    float psiHere = surfPhase(p.xz, t);
+    float waveHere = floor(psiHere + 0.5);
+    float lift = 1.5 * max(p.y - SEA_LEVEL, 0.0);
+    vec2 withBore = vec2(p.x, (psiHere - waveHere) * SURF_LENGTH + waveHere * 13.7 + lift);
+    vec2 withFront = vec2(p.x * 0.8, p.z + intoWater * 0.5);
+    vec2 withCurrent = vec2(p.x, p.z + lift);
+    float dFresh = surfFoam(p.xz, t);
+    float dEdge = leadingEdge * 1.1;
+    float dLinger = lingeringFoam(p.xz) * 1.05;
+    // Draw the strongest; where a second is nearly as strong (the bore
+    // meeting the swash), draw that too and keep whichever covers more.
+    vec2 at1 = withBore;
+    float d1 = dFresh;
+    vec2 at2 = withFront;
+    float d2 = dEdge;
+    if (d2 > d1) { at2 = at1; d2 = d1; at1 = withFront; d1 = dEdge; }
+    if (dLinger > d1) { at2 = at1; d2 = d1; at1 = withCurrent; d1 = dLinger; }
+    else if (dLinger > d2) { at2 = withCurrent; d2 = dLinger; }
+    vec3 foam = foamBody(at1, t, d1, dist);
+    if (d2 > 0.6 * d1) {
+        vec3 second = foamBody(at2, t, d2, dist);
+        if (second.x > foam.x) foam = second;
+    }
     // Thin foam shows the water through it; thick foam hides it.
     return mix(col, foamColor() * foam.z, foam.x * exp(-dist * 0.008));
 }
@@ -618,6 +685,13 @@ vec3 shadeSand(vec3 p, vec3 rd, float dist) {
     // Swash marks: fine pale sand and a little froth where recent waves stopped.
     float marks = swashMarks(p.xz, uTime) * smoothstep(0.1, 0.6, fbm(p.xz * 3.0) + 0.3);
     col = mix(col, mix(dry * 1.1, foamColor() * 0.8, 0.35), marks * 0.75);
+
+    // Foam the swash left stranded on the wet sand (foam.js), fading.
+    float stranded = lingeringFoam(p.xz);
+    if (stranded > 0.02) {
+        vec3 f = foamBody(p.xz, uTime, stranded * 1.1, dist);
+        col = mix(col, foamColor() * f.z * 0.92, f.x * exp(-dist * 0.008));
+    }
     return col;
 }
 
@@ -652,10 +726,11 @@ vec4 spray(vec3 ro, vec3 rd, float tHit, float t) {
     float t0 = max((SEA_LEVEL + 2.0 - ro.y) / rd.y, (SHORE - ro.z) / rd.z);
     float t1 = min(tHit, (SHORE + 32.0 - ro.z) / rd.z);
     if (t0 >= t1) return vec4(0.0);
-    float stepLen = (t1 - t0) / 6.0;
+    float stepLen = (t1 - t0) / float(uSpraySteps);
     float jitter = (hash(gl_FragCoord.xy) - 0.5) * 0.3;   // a little, so the steps don't band
     float depth = 0.0;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 8; i++) {
+        if (i >= uSpraySteps) break;
         depth += sprayDensity(ro + rd * (t0 + stepLen * (float(i) + 0.5 + jitter)), t) * stepLen;
     }
     depth *= 0.6 + 0.8 * uWind;

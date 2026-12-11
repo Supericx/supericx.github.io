@@ -155,6 +155,28 @@ function paperLight(scene) {
     return 'rgb(' + rgb.join(' ') + ')';
 }
 
+// Grey ink for dates and summaries, darkened as the paper's light dims so
+// it keeps at least 4.5:1 contrast (aiming at 5:1, allowing for the grain).
+function mutedInk(scene) {
+    var paper = [246, 241, 231];
+    var light = paperLight(scene).match(/[\d.]+/g).map(Number);
+    function luminance(rgb) {
+        var c = rgb.map(function (v) {
+            v /= 255;
+            return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+    var lit = luminance(paper.map(function (v, i) { return v * light[i] / 255 * 0.9; }));
+    var grey = [111, 106, 98];
+    var ink = [43, 38, 33];
+    for (var k = 0; k <= 1; k += 0.05) {
+        var rgb = grey.map(function (v, i) { return Math.round(lerp(v, ink[i], k)); });
+        if ((lit + 0.05) / (luminance(rgb) + 0.05) >= 5) return 'rgb(' + rgb.join(' ') + ')';
+    }
+    return 'rgb(' + ink.join(' ') + ')';
+}
+
 // Horizontal shadow offset for the paper: away from the sun or moon, and
 // longer when it is low.
 function paperShadowX(scene) {
@@ -248,7 +270,11 @@ function start() {
         uLight: { value: new THREE.Vector3() },       // on white spray
         uAmbient: { value: new THREE.Vector3() },     // the sky's light, on rain
         uFogColor: { value: new THREE.Vector3() },
-        uAmount: { value: 1 }                         // of spray
+        uAmount: { value: 1 },                        // of spray
+        // Set by the quality level:
+        uSurfSteps: { value: 24 },
+        uSpraySteps: { value: 6 },
+        uDetail: { value: 1 }
     };
     var gullsAbout = 1;
 
@@ -256,6 +282,7 @@ function start() {
     // three.js scene), its vertical field of view matching a focal length of
     // 1.5 screen heights. main.js turns it with the pointer and the scroll.
     var PITCH = 0.03;                    // as in glsl.js: slightly down
+    var FOCAL = 1.5;                     // focal length, in screen heights
     var camera = new THREE.PerspectiveCamera(2 * Math.atan(0.5 / 1.5) * 180 / Math.PI, 1, 0.1, 70000);
     camera.position.set(0, 1.7, 0);
     camera.rotation.order = 'YXZ';
@@ -338,6 +365,7 @@ function start() {
         var scene = weathered(shown, shownWeather);
         var root = document.documentElement.style;
         root.setProperty('--paper-light', paperLight(scene));
+        root.setProperty('--color-muted', mutedInk(scene));
         root.setProperty('--paper-shadow-x', paperShadowX(scene) + 'px');
         root.setProperty('--sun-x', sunSide(scene).toFixed(2));
 
@@ -428,14 +456,65 @@ function start() {
 
     // ---- drawing
 
-    // Resolution is a fraction of CSS pixels x device pixel ratio. It starts
-    // at 75% and steps down if frames come in too slowly.
+    // ---- quality
+
+    // Three levels of quality. Phones and small machines start lower; any
+    // device that can't keep up steps down a level (then lowers resolution)
+    // and stays there for the rest of the visit. Nothing here needs a shader
+    // recompiled, so a step down never stutters.
+    var QUALITY = {
+        high:   { resolution: 0.75, surfSteps: 24, spraySteps: 6, detail: 1, spray: 24000, rain: 12000, focus: true },
+        medium: { resolution: 0.6,  surfSteps: 18, spraySteps: 4, detail: 1, spray: 12000, rain: 7000, focus: true },
+        low:    { resolution: 0.5,  surfSteps: 12, spraySteps: 3, detail: 0, spray: 5000, rain: 3500, focus: false }
+    };
+    var LEVELS = ['high', 'medium', 'low'];
+
+    function firstGuess() {
+        try {
+            var saved = sessionStorage.getItem('beach-quality');
+            if (QUALITY[saved]) return saved;
+        } catch (error) { /* storage unavailable */ }
+        var touch = window.matchMedia('(pointer: coarse)').matches;
+        var cores = navigator.hardwareConcurrency || 4;
+        var memory = navigator.deviceMemory || 4;
+        if (touch) return cores <= 4 || memory <= 3 ? 'low' : 'medium';
+        return cores <= 4 && memory <= 4 ? 'medium' : 'high';
+    }
+
+    var level = firstGuess();
     var MAX_SCALE = 1.25;
     var MIN_SCALE = 0.35;
     var MAX_WIDTH = 1600;
-    var resolution = 0.75;
+    var resolution = QUALITY[level].resolution;   // a fraction of CSS pixels x device pixel ratio
     var sceneTarget = null;
     var look = { x: 0, y: 0, targetX: 0, targetY: 0 };
+
+    function applyQuality() {
+        var q = QUALITY[level];
+        uniforms.uSurfSteps.value = q.surfSteps;
+        uniforms.uSpraySteps.value = q.spraySteps;
+        uniforms.uDetail.value = q.detail;
+        spray.geometry.setDrawRange(0, q.spray);
+        rain.geometry.setDrawRange(0, q.rain * 2);
+        resolution = Math.min(resolution, q.resolution);
+        try {
+            sessionStorage.setItem('beach-quality', level);
+        } catch (error) { /* storage unavailable */ }
+    }
+
+    // Too slow: a level down if there is one, otherwise lower resolution.
+    function stepDown() {
+        var next = LEVELS[LEVELS.indexOf(level) + 1];
+        if (next) {
+            level = next;
+            applyQuality();
+        } else if (resolution > MIN_SCALE) {
+            resolution = Math.max(MIN_SCALE, resolution * 0.8);
+        } else {
+            return;
+        }
+        resize();
+    }
 
     function resize() {
         var dpr = window.devicePixelRatio || 1;
@@ -465,11 +544,22 @@ function start() {
     // moves on by dt seconds, the camera is jittered and frames accumulate),
     // or a single still.
     function draw(animate, dt) {
+        if (!started || contextLost) return;
         var t = clock();
         uniforms.uTime.value = t;
 
         // The camera: turned by the pointer and scroll, jittered while animating.
-        camera.rotation.set(-(PITCH + look.y), -look.x, 0);
+        // A portrait screen sees only a narrow slice of the sea, so it turns
+        // towards the sun or moon until its reflection sits in the outer third.
+        var portrait = 1 - smoothstep(0.75, 1.0, camera.aspect);
+        var yaw = 0;
+        if (portrait > 0) {
+            var toSun = uniforms.uSunDir.value;
+            var azimuth = Math.atan2(toSun.x, toSun.z);
+            var outerThird = Math.atan(0.6 * camera.aspect * 0.5 / FOCAL);
+            yaw = portrait * Math.sign(azimuth) * Math.max(Math.abs(azimuth) - outerThird, 0);
+        }
+        camera.rotation.set(-(PITCH + look.y), -(look.x + yaw), 0);
         var width = uniforms.uRes.value.x;
         var height = uniforms.uRes.value.y;
         if (animate) {
@@ -494,13 +584,41 @@ function start() {
         renderer.setClearColor(0x000000, 0);
         renderer.clear(true, false, false);
         if (uniforms.uRain.value > 0.001) renderer.render(weatherLayer, camera);
-        post.render(sceneTarget, overlayTarget, camera, { smooth: animate });
+        post.render(sceneTarget, overlayTarget, camera, { smooth: animate, focus: QUALITY[level].focus });
     }
 
-    applyScene();
-    resize();
-    draw(false, 0);
-    if (!visitedBefore()) canvas.classList.add('is-arriving');
+    // ---- a lost graphics context
+
+    // Phones sometimes take the GPU back (say, after switching apps). Pause,
+    // and when it is returned three.js rebuilds its resources on next use;
+    // the camera's memory of past frames starts over.
+    var contextLost = false;
+    canvas.addEventListener('webglcontextlost', function (event) {
+        event.preventDefault();          // tells the browser we'd like it back
+        contextLost = true;
+    });
+    canvas.addEventListener('webglcontextrestored', function () {
+        contextLost = false;
+        resize();
+        post.reset();
+        draw(false, 0);
+    });
+
+    // ---- starting
+
+    var started = false;
+    var firstVisit = !visitedBefore();
+
+    function begin() {
+        if (started) return;
+        started = true;
+        applyScene();
+        draw(false, 0);
+        canvas.classList.remove('is-compiling');
+        if (firstVisit) canvas.classList.add('is-arriving');
+        if (!reduceMotion.matches) startLoop();
+    }
+
     window.addEventListener('resize', function () {
         resize();
         if (reduceMotion.matches) draw(false, 0);
@@ -510,30 +628,30 @@ function start() {
         if (reduceMotion.matches) draw(false, 0);
     }, 60 * 1000);
 
-    if (reduceMotion.matches) return;
-
     // Carry the camera's angle over to the next page, so it eases from there
     // instead of jumping.
-    try {
-        var saved = JSON.parse(sessionStorage.getItem('beach-look'));
-        if (saved) {
-            look.x = saved.x;
-            look.y = saved.y;
-        }
-    } catch (error) { /* storage unavailable */ }
-    window.addEventListener('pagehide', function () {
+    if (!reduceMotion.matches) {
         try {
-            sessionStorage.setItem('beach-look', JSON.stringify({ x: look.x, y: look.y }));
+            var saved = JSON.parse(sessionStorage.getItem('beach-look'));
+            if (saved) {
+                look.x = saved.x;
+                look.y = saved.y;
+            }
         } catch (error) { /* storage unavailable */ }
-    });
+        window.addEventListener('pagehide', function () {
+            try {
+                sessionStorage.setItem('beach-look', JSON.stringify({ x: look.x, y: look.y }));
+            } catch (error) { /* storage unavailable */ }
+        });
 
-    // Turn the camera slightly towards the pointer, as if looking through a window.
-    var LOOK_YAW = 0.03;
-    var LOOK_PITCH = 0.015;
-    window.addEventListener('pointermove', function (event) {
-        look.targetX = (event.clientX / window.innerWidth - 0.5) * LOOK_YAW;
-        look.targetY = (0.5 - event.clientY / window.innerHeight) * LOOK_PITCH;
-    });
+        // Turn the camera slightly towards the pointer, as if looking through a window.
+        var LOOK_YAW = 0.03;
+        var LOOK_PITCH = 0.015;
+        window.addEventListener('pointermove', function (event) {
+            look.targetX = (event.clientX / window.innerWidth - 0.5) * LOOK_YAW;
+            look.targetY = (0.5 - event.clientY / window.innerHeight) * LOOK_PITCH;
+        });
+    }
 
     // Reading down a long page tilts the view slightly down towards the sand.
     var SCROLL_PITCH = 0.035;
@@ -548,19 +666,38 @@ function start() {
     var lastFrame = 0;
     var slowFrames = 0;
 
-    function loop(now) {
+    // Reduced motion, turned on while the page is open, stops the animation
+    // at once and leaves a still; turned off, it starts again.
+    var running = false;
+    function startLoop() {
+        if (running) return;
+        running = true;
+        lastFrame = 0;
         requestAnimationFrame(loop);
+    }
+    reduceMotion.addEventListener('change', function () {
+        if (!started) return;
+        if (reduceMotion.matches) draw(false, 0);
+        else startLoop();
+    });
+
+    function loop(now) {
+        if (reduceMotion.matches) {
+            running = false;
+            return;
+        }
+        requestAnimationFrame(loop);
+        if (contextLost) return;
         var elapsed = now - lastFrame;
         if (elapsed < FRAME_INTERVAL) return;
 
         // Ignore long gaps (background tab, first frame); otherwise step the
-        // resolution down after a run of slow frames.
+        // quality down after a run of slow frames.
         if (lastFrame && elapsed < 1000) {
             slowFrames = elapsed > SLOW_FRAME ? slowFrames + 1 : 0;
-            if (slowFrames > 20 && resolution > MIN_SCALE) {
-                resolution = Math.max(MIN_SCALE, resolution * 0.8);
+            if (slowFrames > 20) {
                 slowFrames = 0;
-                resize();
+                stepDown();
             }
         } else {
             post.reset();                // after a gap the last frame is stale
@@ -573,7 +710,23 @@ function start() {
         draw(true, dt);
     }
 
-    requestAnimationFrame(loop);
+    applyQuality();
+    applyScene();
+    resize();
+
+    // On the first page of a visit, compile the shaders in the background
+    // (the gradient shows meanwhile) so the page never freezes; later pages
+    // find them in the browser's cache and start at once, which keeps the
+    // sea seamless from page to page.
+    if (firstVisit && renderer.compileAsync) {
+        canvas.classList.add('is-compiling');
+        var scenes = [world, weatherLayer, foam.scene].concat(post.scenes);
+        Promise.all(scenes.map(function (scene) { return renderer.compileAsync(scene, camera); }))
+            .then(begin, begin);
+        setTimeout(begin, 6000);         // never wait longer than this
+    } else {
+        begin();
+    }
 }
 
 start();

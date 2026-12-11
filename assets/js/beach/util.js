@@ -54,6 +54,7 @@ export function fullScreenPass(renderer, material) {
     var camera = new THREE.Camera();
     return {
         material: material,
+        scene: scene,                    // for compiling its shader ahead of time
         render: function (target) {
             renderer.setRenderTarget(target);
             renderer.render(scene, camera);
