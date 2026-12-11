@@ -10,8 +10,8 @@
  * towards the shore as it passes, the backwash drags it back out, a
  * longshore current and slow eddies stir it. It fades as real foam does:
  * thick whitewater collapses within a few seconds, and the thin lace it
- * leaves floats about for half a minute. The scene reads it back
- * (lingeringFoam) and draws it as lace on the water.
+ * leaves drifts between breakers. The scene reads it back through
+ * lingeringFoam and draws it as lace on the water.
  */
 import * as THREE from 'three';
 import { COMMON, SURF } from './glsl.js?v={{ site.time | date: '%s' }}';
@@ -51,22 +51,15 @@ void main() {
     // Thick whitewater's big bubbles burst within seconds; the thin film
     // of small ones left behind lasts far longer.
     float prev = texture2D(uPrev, uv - velocity * uDt / size).r;
-    float life = mix(30.0, 3.0, smoothstep(0.6, 1.0, prev));
+    float life = mix(9.0, 2.4, smoothstep(0.35, 0.9, prev));
     float carried = prev * exp(-uDt / life);
-    float fresh = broken * mix(0.45, 1.0, breakStrength(n, p)) * exp(-since / 0.8);
-    float foam = max(carried, fresh * 0.9);
-
-    // The swash: as the water runs up the sand its front lays down uneven
-    // patches of foam (not a band), which the drain leaves stranded on the
-    // wet sand, stretched by the backwash, to burst over a few seconds.
-    float line = waterLine(p.x, uTime);
-    float advance = max(waterLine(p.x, uTime - 0.15) - line, 0.0) / 0.15;
-    float patches = smoothstep(-0.05, 0.45, gnoise(p * 0.7 + vec2(n * 3.1, 0.0)) + 0.5 * gnoise(p * 2.3 + 5.0));
-    float nearFront = (1.0 - smoothstep(0.0, 2.5, p.y - line)) * step(line, p.y);
-    foam = max(foam, nearFront * smoothstep(0.2, 1.5, advance) * patches * mix(0.6, 1.0, gnoise(p * 0.3) + 0.5));
-    if (p.y < line) foam *= exp(-uDt / mix(1.5, 5.0, patches));
-    // Fade out at the edges of the patch.
-    foam *= smoothstep(0.0, 0.03, uv.x) * smoothstep(1.0, 0.97, uv.x) * smoothstep(1.0, 0.92, uv.y);
+    float fresh = broken * mix(0.55, 1.0, breakStrength(n, p)) * exp(-since / 0.8);
+    // Only seed in the surf. The thin swash and its stranded residue are
+    // reconstructed from the exact front in glsl.js, below this grid's scale.
+    float foam = max(carried, fresh * smoothstep(-0.3, 1.0, fromShore));
+    if (p.y < waterLine(p.x, uTime)) foam = 0.0;
+    foam *= smoothstep(0.0, 0.03, uv.x) * (1.0 - smoothstep(0.97, 1.0, uv.x))
+        * (1.0 - smoothstep(0.92, 1.0, uv.y));
 
     gl_FragColor = vec4(foam, 0.0, 0.0, 1.0);
 }

@@ -61,7 +61,7 @@ void main() {
     vec3 spread = sqrt(max(sumSq / 9.0 - mean * mean, 0.0));
     vec3 before = clamp(compress(texture2D(uHistory, uv).rgb), mean - spread, mean + spread);
     // Far away little moves, so more of the past is kept.
-    float weight = uHistoryWeight * mix(0.75, 0.9, smoothstep(10.0, 80.0, distanceAt(uv)));
+    float weight = uHistoryWeight * mix(0.53, 0.9, smoothstep(12.0, 75.0, distanceAt(uv)));
     gl_FragColor = vec4(expand(mix(now, before, weight)), 1.0);
 }
 `;
@@ -191,7 +191,7 @@ void main() {
     vec2 centred = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
 
     // A slight colour fringe towards the edges, as real lenses have.
-    vec2 fringe = centred * dot(centred, centred) * 0.004 * vec2(uRes.y / uRes.x, 1.0);
+    vec2 fringe = centred * dot(centred, centred) * 0.0014 * vec2(uRes.y / uRes.x, 1.0);
     vec3 col = vec3(texture2D(uImage, uv + fringe).r, texture2D(uImage, uv).g, texture2D(uImage, uv - fringe).b);
 
     // A light sharpen, to give back the crispness anti-aliasing softens.
@@ -224,7 +224,7 @@ void main() {
 
     // Film grain, a new pattern every 1/24 s, strongest in the midtones.
     float grain = hash(gl_FragCoord.xy + floor(uTime * 24.0) * vec2(17.0, 31.0)) - 0.5;
-    col += grain * 0.035 * (1.0 - abs(luma - 0.5) * 1.2);
+    col += grain * 0.024 * (1.0 - abs(luma - 0.5) * 1.2);
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
@@ -325,7 +325,7 @@ export function createPost(renderer, sharedUniforms) {
             u.uOverlay.value = overlay.texture;
             u.uTexel.value.set(1 / width, 1 / height);
             // (With focus off, the pass only lays the rain over the picture.)
-            u.uRadius.value = options.focus === false ? 0 : height * 0.009;
+            u.uRadius.value = options.focus === false ? 0 : height * 0.005;
             focus.render(focused);
 
             // 3. Bloom: down the chain, then back up.

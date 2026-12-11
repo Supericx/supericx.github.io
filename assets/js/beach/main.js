@@ -46,7 +46,7 @@ import { hdrTarget, toScene } from './util.js?v={{ site.time | date: '%s' }}';
 // Lighting presets. Colours are linear RGB; sun elevation and azimuth are in
 // degrees (azimuth 0 is straight out to sea).
 const SCENES = {
-    night:  { el: 12, az: -22, sun: [0.11, 0.13, 0.18], zenith: [0.002, 0.004, 0.012], horizon: [0.014, 0.022, 0.045], stars: 1 },
+    night:  { el: 12, az: -22, sun: [0.11, 0.13, 0.18], zenith: [0.004, 0.008, 0.022], horizon: [0.033, 0.057, 0.105], stars: 1 },
     dawn:   { el: -3, az: -25, sun: [0.45, 0.25, 0.28], zenith: [0.03, 0.05, 0.16], horizon: [0.55, 0.32, 0.32], stars: 0.2 },
     day:    { el: 50, az: -35, sun: [1.6, 1.5, 1.35], zenith: [0.05, 0.2, 0.62], horizon: [0.45, 0.62, 0.85], stars: 0 },
     golden: { el: 6, az: 22, sun: [2.2, 1.2, 0.5], zenith: [0.05, 0.14, 0.42], horizon: [0.95, 0.55, 0.25], stars: 0 },
@@ -675,21 +675,33 @@ function start() {
         lastFrame = 0;
         requestAnimationFrame(loop);
     }
+    function finishTransition() {
+        if (!fading && !weatherFading) return;
+        fading = weatherFading = null;
+        applyScene();
+        draw(false, 0);
+    }
+
     reduceMotion.addEventListener('change', function () {
         if (!started) return;
-        if (reduceMotion.matches) draw(false, 0);
+        if (reduceMotion.matches) finishTransition();
         else startLoop();
     });
 
     function loop(now) {
         if (reduceMotion.matches) {
+            // The animation frame can observe the new preference before
+            // the media query's change event. Settle the light either way.
             running = false;
+            finishTransition();
             return;
         }
         requestAnimationFrame(loop);
         if (contextLost) return;
         var elapsed = now - lastFrame;
-        if (elapsed < FRAME_INTERVAL) return;
+        // Two 60 Hz frames may be reported as 33.3 rather than 33.333 ms.
+        // Don't hold a moving crest for an extra frame over that difference.
+        if (elapsed < FRAME_INTERVAL - 0.5) return;
 
         // Ignore long gaps (background tab, first frame); otherwise step the
         // quality down after a run of slow frames.

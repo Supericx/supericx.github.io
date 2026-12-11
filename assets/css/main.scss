@@ -234,7 +234,7 @@ ul {
     isolation: isolate;
     background:
         radial-gradient(120% 160% at calc(50% + var(--sun-x, -0.4) * 40%) -30%, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 70%),
-        rgba(8, 12, 18, 0.16);
+        rgba(8, 12, 18, var(--glass-tint, 0.16));
     -webkit-backdrop-filter: blur(24px) saturate(115%) brightness(0.9);
     backdrop-filter: blur(24px) saturate(115%) brightness(0.9);
     box-shadow:
@@ -285,6 +285,8 @@ ul {
 
 .header {
     @extend %glass;
+    // Keep white navigation readable over the sunlit edge of a cloud.
+    --glass-tint: 0.42;
     margin-bottom: $space-lg;
     padding: $space-sm $space-lg;
     border-radius: 1.25rem;
