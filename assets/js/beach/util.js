@@ -4,37 +4,38 @@
 ---
 /*
  * Small pieces shared by the passes.
+ *
+ * Coordinates: the shaders work in "beach" coordinates (metres, x along the
+ * beach, y up, z out to sea). three.js cameras look down -z, so in the
+ * three.js scene the sea lies along -z: a beach point (x, y, z) is the
+ * scene point (x, y, -z). toScene() and the GLSL toScene() convert.
  */
 import * as THREE from 'three';
 
-// Vertex shader for a full-screen pass.
+// Vertex shader for a full-screen pass (three.js supplies `position`).
 export const VERTEX = /* glsl */ `
+void main() {
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+// The same for RawShaderMaterial passes, which declare their own inputs.
+export const RAW_VERTEX = /* glsl */ `
 attribute vec3 position;
 void main() {
     gl_Position = vec4(position.xy, 0.0, 1.0);
 }
 `;
 
-// The scene shader's camera, for things drawn as geometry (spray, gulls):
-// a world point (x along the beach, y up, z out to sea) to clip space, with
-// the same eye, turn and focal length (1.5) as its rays. depth is the
-// distance along the view.
-export const PROJECT = /* glsl */ `
-vec4 project(vec3 p, out float depth) {
-    vec3 q = p - vec3(0.0, CAM_HEIGHT, 0.0);
-    float c = cos(uLook.x);
-    float s = sin(uLook.x);
-    q = vec3(q.x * c - q.z * s, q.y, q.z * c + q.x * s);
-    c = cos(PITCH + uLook.y);
-    s = sin(PITCH + uLook.y);
-    q = vec3(q.x, q.y * c + q.z * s, q.z * c - q.y * s);
-    depth = q.z;
-    vec2 ndc = q.xy * 1.5 / max(q.z, 1e-3) * vec2(2.0 * uRes.y / uRes.x, 2.0);
-    // Nothing is drawn behind the eye.
-    if (q.z < 0.2) return vec4(2.0, 2.0, 2.0, 1.0);
-    return vec4(ndc, 0.0, 1.0);
+export const TO_SCENE = /* glsl */ `
+vec3 toScene(vec3 beach) {
+    return vec3(beach.x, beach.y, -beach.z);
 }
 `;
+
+export function toScene(x, y, z, out) {
+    return (out || new THREE.Vector3()).set(x, y, -z);
+}
 
 // One triangle that covers the whole viewport.
 export function fullScreenTriangle() {
@@ -60,14 +61,33 @@ export function fullScreenPass(renderer, material) {
     };
 }
 
-// A half-float colour target with no depth buffer.
-export function hdrTarget(width, height) {
-    return new THREE.WebGLRenderTarget(width, height, {
+// A full-screen ShaderMaterial (GLSL 3 with three.js's includes).
+export function passMaterial(fragmentShader, uniforms) {
+    return new THREE.ShaderMaterial({
+        vertexShader: VERTEX,
+        fragmentShader: fragmentShader,
+        uniforms: uniforms,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false
+    });
+}
+
+// A half-float colour target; with depth, it also keeps a float depth
+// texture the camera passes can read.
+export function hdrTarget(width, height, withDepth) {
+    var target = new THREE.WebGLRenderTarget(width, height, {
         type: THREE.HalfFloatType,
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
         wrapS: THREE.ClampToEdgeWrapping,
         wrapT: THREE.ClampToEdgeWrapping,
-        depthBuffer: false
+        depthBuffer: !!withDepth
     });
+    if (withDepth) {
+        target.depthTexture = new THREE.DepthTexture(width, height, THREE.FloatType);
+        target.depthTexture.minFilter = THREE.NearestFilter;
+        target.depthTexture.magFilter = THREE.NearestFilter;
+    }
+    return target;
 }

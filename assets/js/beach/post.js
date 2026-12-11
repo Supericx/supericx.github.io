@@ -3,93 +3,109 @@
 # mixes modules from two versions of the site.
 ---
 /*
- * The camera: turns the scene's HDR light (rgb) and distance (a) into the
- * picture on the canvas.
+ * The camera: turns the scene's HDR light, and its depth, into the picture
+ * on the canvas.
  *
- * 1. Smoothing: each frame is blended with the last where the view is far
- *    and slow (distant waves shimmer), little up close where things move,
- *    and the old frame is held to the colours around each pixel now, so
- *    moving foam doesn't leave ghosts.
- * 2. Depth of field: the lens is focused on the surf; the sand at your
- *    feet goes soft.
+ * 1. Anti-aliasing (TAA): the three.js camera shifts by a fraction of a
+ *    pixel each frame (main.js), and frames are blended over time, so edges,
+ *    foam lace and sand grain come out supersampled. The old frame is held
+ *    to the spread of colours around each pixel now (variance clipping), so
+ *    whatever moves on, like drifting spray, doesn't ghost.
+ * 2. The rain layer is laid over the picture, then depth of field: the
+ *    lens is focused on the surf; the sand at your feet, and the nearest
+ *    raindrops, go soft.
  * 3. Bloom: the brightest light (the sun, glitter, sunlit foam) spreads,
  *    through a chain of half-size images and back.
- * 4. Finish: a faint horizontal lens streak from the bloom, exposure, the
- *    ACES filmic curve, a slight colour fringe towards the edges, a cool and
- *    warm grade, a vignette and film grain.
+ * 4. Finish: a light sharpen, a faint horizontal lens streak, a slight
+ *    colour fringe towards the edges, three.js's ACES filmic tone curve and
+ *    sRGB output, then a cool and warm grade, a vignette and film grain.
  */
 import * as THREE from 'three';
-import { VERTEX, fullScreenPass, hdrTarget } from './util.js?v={{ site.time | date: '%s' }}';
+import { passMaterial, fullScreenPass, hdrTarget } from './util.js?v={{ site.time | date: '%s' }}';
 
 const LEVELS = 5;                        // bloom: half, quarter, ... size
 
-const SMOOTH = /* glsl */ `
-precision highp float;
+// Distance along the view from three.js's depth buffer.
+const DISTANCE = /* glsl */ `
+#include <packing>
+uniform sampler2D uDepth;
+uniform float uNear;
+uniform float uFar;
+float distanceAt(vec2 uv) {
+    return -perspectiveDepthToViewZ(texture2D(uDepth, uv).x, uNear, uFar);
+}
+`;
+
+const SMOOTH = DISTANCE + /* glsl */ `
 uniform sampler2D uCurrent;
 uniform sampler2D uHistory;
 uniform vec2 uTexel;
 uniform float uHistoryWeight;            // 0 when there is no usable last frame
+// Blending in a brightness-compressed space keeps a few very bright pixels
+// (sun glints) from flickering.
+vec3 compress(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
+vec3 expand(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 1e-4); }
 void main() {
     vec2 uv = gl_FragCoord.xy * uTexel;
-    vec4 now = texture2D(uCurrent, uv);
-    // Hold the old frame to the spread of colours around this pixel now
-    // (mean ± one standard deviation): anything that has moved on, like
-    // drifting spray, is let go instead of leaving a trail.
+    vec3 now = compress(texture2D(uCurrent, uv).rgb);
     vec3 sum = vec3(0.0);
     vec3 sumSq = vec3(0.0);
     for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
-            vec3 c = texture2D(uCurrent, uv + vec2(float(x), float(y)) * uTexel).rgb;
+            vec3 c = compress(texture2D(uCurrent, uv + vec2(float(x), float(y)) * uTexel).rgb);
             sum += c;
             sumSq += c * c;
         }
     }
     vec3 mean = sum / 9.0;
     vec3 spread = sqrt(max(sumSq / 9.0 - mean * mean, 0.0));
-    vec3 before = clamp(texture2D(uHistory, uv).rgb, mean - spread, mean + spread);
-    float weight = uHistoryWeight * mix(0.15, 0.6, smoothstep(15.0, 120.0, now.a));
-    gl_FragColor = vec4(mix(now.rgb, before, weight), now.a);
+    vec3 before = clamp(compress(texture2D(uHistory, uv).rgb), mean - spread, mean + spread);
+    // Far away little moves, so more of the past is kept.
+    float weight = uHistoryWeight * mix(0.75, 0.9, smoothstep(10.0, 80.0, distanceAt(uv)));
+    gl_FragColor = vec4(expand(mix(now, before, weight)), 1.0);
 }
 `;
 
-const FOCUS = /* glsl */ `
-precision highp float;
+const FOCUS = DISTANCE + /* glsl */ `
 uniform sampler2D uImage;
+uniform sampler2D uOverlay;              // rain, premultiplied, drawn after anti-aliasing
 uniform vec2 uTexel;
 uniform float uRadius;                   // largest blur, in pixels
+vec3 imageAt(vec2 uv) {
+    vec4 over = texture2D(uOverlay, uv);
+    return texture2D(uImage, uv).rgb * (1.0 - over.a) + over.rgb;
+}
 // How out of focus something this far away is, 0..1.
 float blur(float dist) {
-    return 1.0 - smoothstep(2.5, 8.0, dist);
+    return 1.0 - smoothstep(2.0, 6.5, dist);
 }
 void main() {
     vec2 uv = gl_FragCoord.xy * uTexel;
-    vec4 here = texture2D(uImage, uv);
-    float radius = blur(here.a) * uRadius;
+    vec3 here = imageAt(uv);
+    float radius = blur(distanceAt(uv)) * uRadius;
     if (radius < 0.5) {
-        gl_FragColor = here;
+        gl_FragColor = vec4(here, 1.0);
         return;
     }
     // A disc of samples on a golden-angle spiral; samples that are in focus
     // (further away) count for less, so the sharp surf doesn't smear onto
     // the soft sand.
-    vec3 sum = here.rgb;
+    vec3 sum = here;
     float total = 1.0;
     for (int i = 0; i < 16; i++) {
         float f = (float(i) + 0.5) / 16.0;
         float angle = float(i) * 2.39996;
-        vec2 offset = vec2(cos(angle), sin(angle)) * sqrt(f) * radius * uTexel;
-        vec4 s = texture2D(uImage, uv + offset);
-        float w = 0.25 + 0.75 * blur(s.a);
-        sum += s.rgb * w;
+        vec2 at = uv + vec2(cos(angle), sin(angle)) * sqrt(f) * radius * uTexel;
+        float w = 0.25 + 0.75 * blur(distanceAt(at));
+        sum += imageAt(at) * w;
         total += w;
     }
-    gl_FragColor = vec4(sum / total, here.a);
+    gl_FragColor = vec4(sum / total, 1.0);
 }
 `;
 
 // Bloom, first step: keep only light above a threshold, with a soft knee.
 const BRIGHT = /* glsl */ `
-precision highp float;
 uniform sampler2D uImage;
 uniform vec2 uTexel;                     // of the source
 uniform float uThreshold;
@@ -109,7 +125,6 @@ void main() {
 
 // Bloom, down the chain: a 13-tap filter that halves the size.
 const DOWN = /* glsl */ `
-precision highp float;
 uniform sampler2D uImage;
 uniform vec2 uTexel;                     // of the source
 void main() {
@@ -134,7 +149,6 @@ void main() {
 
 // Bloom, back up: a tent filter of the smaller image added to this level.
 const UP = /* glsl */ `
-precision highp float;
 uniform sampler2D uSmaller;
 uniform sampler2D uLevel;
 uniform vec2 uTexel;                     // of the smaller image
@@ -155,7 +169,9 @@ void main() {
 `;
 
 const FINISH = /* glsl */ `
-precision highp float;
+// (three.js adds its colour-space functions, sRGBTransferOETF among them,
+// to every shader it builds.)
+#include <tonemapping_pars_fragment>
 uniform sampler2D uImage;
 uniform sampler2D uBloom;                // half size, all levels added up
 uniform sampler2D uStreak;               // a small bloom level, for the lens streak
@@ -163,6 +179,7 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform float uBloomStrength;
 uniform float uStreakStrength;
+uniform float uSharpen;
 float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
     q += dot(q, q.yzx + 33.33);
@@ -170,11 +187,17 @@ float hash(vec2 p) {
 }
 void main() {
     vec2 uv = gl_FragCoord.xy / uRes;
+    vec2 texel = 1.0 / uRes;
     vec2 centred = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
 
-    // A slight colour fringe towards the edges, as cheap lenses have.
+    // A slight colour fringe towards the edges, as real lenses have.
     vec2 fringe = centred * dot(centred, centred) * 0.004 * vec2(uRes.y / uRes.x, 1.0);
     vec3 col = vec3(texture2D(uImage, uv + fringe).r, texture2D(uImage, uv).g, texture2D(uImage, uv - fringe).b);
+
+    // A light sharpen, to give back the crispness anti-aliasing softens.
+    vec3 around = 0.25 * (texture2D(uImage, uv + vec2(texel.x, 0.0)).rgb + texture2D(uImage, uv - vec2(texel.x, 0.0)).rgb
+        + texture2D(uImage, uv + vec2(0.0, texel.y)).rgb + texture2D(uImage, uv - vec2(0.0, texel.y)).rgb);
+    col = max(col + (col - around) * uSharpen, 0.0);
 
     col += texture2D(uBloom, uv).rgb * uBloomStrength;
 
@@ -186,10 +209,9 @@ void main() {
     }
     col += streak * vec3(0.7, 0.85, 1.0) * uStreakStrength;
 
-    // Exposure and the ACES filmic curve (Narkowicz fit).
-    col *= 0.8;
-    col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);
-    col = pow(col, vec3(1.0 / 2.2));
+    // three.js's ACES filmic curve, then sRGB for the screen.
+    col = ACESFilmicToneMapping(col);
+    col = sRGBTransferOETF(vec4(col, 1.0)).rgb;
 
     // Grade: a touch more colour, cool shadows and warm highlights.
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -207,36 +229,30 @@ void main() {
 }
 `;
 
-function material(fragmentShader, uniforms) {
-    return new THREE.RawShaderMaterial({
-        vertexShader: VERTEX,
-        fragmentShader: fragmentShader,
-        uniforms: uniforms,
-        depthTest: false,
-        depthWrite: false
-    });
-}
-
 export function createPost(renderer, sharedUniforms) {
-    var smooth = fullScreenPass(renderer, material(SMOOTH, {
+    // Depth, for the passes that need distance.
+    var depth = { uDepth: { value: null }, uNear: { value: 0.1 }, uFar: { value: 1000 } };
+
+    var smooth = fullScreenPass(renderer, passMaterial(SMOOTH, Object.assign({
         uCurrent: { value: null }, uHistory: { value: null }, uTexel: { value: new THREE.Vector2() }, uHistoryWeight: { value: 0 }
-    }));
-    var focus = fullScreenPass(renderer, material(FOCUS, {
-        uImage: { value: null }, uTexel: { value: new THREE.Vector2() }, uRadius: { value: 0 }
-    }));
-    var bright = fullScreenPass(renderer, material(BRIGHT, {
+    }, depth)));
+    var focus = fullScreenPass(renderer, passMaterial(FOCUS, Object.assign({
+        uImage: { value: null }, uOverlay: { value: null }, uTexel: { value: new THREE.Vector2() }, uRadius: { value: 0 }
+    }, depth)));
+    var bright = fullScreenPass(renderer, passMaterial(BRIGHT, {
         uImage: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 1.8 }
     }));
-    var down = fullScreenPass(renderer, material(DOWN, {
+    var down = fullScreenPass(renderer, passMaterial(DOWN, {
         uImage: { value: null }, uTexel: { value: new THREE.Vector2() }
     }));
-    var up = fullScreenPass(renderer, material(UP, {
+    var up = fullScreenPass(renderer, passMaterial(UP, {
         uSmaller: { value: null }, uLevel: { value: null }, uTexel: { value: new THREE.Vector2() }, uLevelTexel: { value: new THREE.Vector2() }
     }));
-    var finish = fullScreenPass(renderer, material(FINISH, {
+    var finish = fullScreenPass(renderer, passMaterial(FINISH, {
         uImage: { value: null }, uBloom: { value: null }, uStreak: { value: null },
         uRes: sharedUniforms.uRes, uTime: sharedUniforms.uTime,
-        uBloomStrength: { value: 0.06 }, uStreakStrength: { value: 0.01 }
+        uBloomStrength: { value: 0.06 }, uStreakStrength: { value: 0.01 }, uSharpen: { value: 0.35 },
+        toneMappingExposure: { value: 0.5 }
     }));
 
     var width = 0;
@@ -277,14 +293,19 @@ export function createPost(renderer, sharedUniforms) {
 
     return {
         resize: resize,
-        // Forget the last frame (after a jump: resize, a new scene, a still).
+        // Forget the last frame (after a jump: resize, a gap, a still).
         reset: function () {
             historyValid = false;
         },
-        render: function (sceneTarget, options) {
+        // sceneTarget: HDR light with a depth texture; overlay: the rain;
+        // camera: for its depth range.
+        render: function (sceneTarget, overlay, camera, options) {
             var u;
+            depth.uDepth.value = sceneTarget.depthTexture;
+            depth.uNear.value = camera.near;
+            depth.uFar.value = camera.far;
 
-            // 1. Smoothing.
+            // 1. Anti-aliasing over time.
             var out = history[historyIndex];
             var previous = history[1 - historyIndex];
             u = smooth.material.uniforms;
@@ -299,8 +320,9 @@ export function createPost(renderer, sharedUniforms) {
             // 2. Depth of field.
             u = focus.material.uniforms;
             u.uImage.value = out.texture;
+            u.uOverlay.value = overlay.texture;
             u.uTexel.value.set(1 / width, 1 / height);
-            u.uRadius.value = height * 0.012;
+            u.uRadius.value = height * 0.009;
             focus.render(focused);
 
             // 3. Bloom: down the chain, then back up.

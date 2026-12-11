@@ -9,11 +9,14 @@
  *
  * Each frame:
  *   foam.js   steps the lingering-foam simulation over the surf zone;
- *   scene.js  ray-traces sky, sea, surf and sand into an HDR target
- *             (light in rgb, distance in a);
- *   gulls.js and spray.js draw the birds and the droplets into it;
- *   post.js   is the camera: smoothing, depth of field, bloom and a lens
- *             streak, then the tone curve, grade, vignette and grain.
+ *   scene.js  ray-traces sky, sea, surf and sand into an HDR target, with
+ *             rays from the three.js camera, writing true depth;
+ *   gulls.js, spray.js and rain.js draw the birds, droplets and rain into
+ *             it, depth-tested against the water;
+ *   post.js   is the camera: anti-aliasing over time (the camera is
+ *             jittered by a fraction of a pixel each frame), depth of
+ *             field, bloom and a lens streak, then three.js's ACES curve,
+ *             grade, vignette and grain.
  *
  * - The light follows the visitor's local time, or the scene they picked
  *   (window.Beach.setScene, remembered in localStorage; ?scene=dawn|day|
@@ -35,7 +38,8 @@ import { createFoam } from './foam.js?v={{ site.time | date: '%s' }}';
 import { createSpray } from './spray.js?v={{ site.time | date: '%s' }}';
 import { createGulls } from './gulls.js?v={{ site.time | date: '%s' }}';
 import { createPost } from './post.js?v={{ site.time | date: '%s' }}';
-import { hdrTarget } from './util.js?v={{ site.time | date: '%s' }}';
+import { createRain } from './rain.js?v={{ site.time | date: '%s' }}';
+import { hdrTarget, toScene } from './util.js?v={{ site.time | date: '%s' }}';
 
 // ---------------------------------------------------------------- light
 
@@ -187,6 +191,18 @@ function remembered(key, choices, param) {
     return 'auto';
 }
 
+// The Halton low-discrepancy sequence: well-spread sub-pixel offsets.
+function halton(index, base) {
+    var result = 0;
+    var f = 1;
+    while (index > 0) {
+        f /= base;
+        result += f * (index % base);
+        index = Math.floor(index / base);
+    }
+    return result;
+}
+
 // Scene time follows the wall clock, so moving between pages doesn't restart
 // the waves. It wraps hourly to stay precise as a 32-bit float.
 function clock() {
@@ -216,7 +232,6 @@ function start() {
     var uniforms = {
         uRes: { value: new THREE.Vector2(1, 1) },
         uTime: { value: clock() },
-        uLook: { value: new THREE.Vector2() },
         uSunDir: { value: new THREE.Vector3() },
         uSunCol: { value: new THREE.Vector3() },
         uZenith: { value: new THREE.Vector3() },
@@ -227,12 +242,23 @@ function start() {
         uFog: { value: 0 },
         uWind: { value: 0 },
         uFoamMap: { value: null },
+        uProjectionInverse: { value: new THREE.Matrix4() },
+        uCameraWorld: { value: new THREE.Matrix4() },
+        uViewProjection: { value: new THREE.Matrix4() },
         uLight: { value: new THREE.Vector3() },       // on white spray
-        uAmbient: { value: new THREE.Vector3() },     // on the gulls
+        uAmbient: { value: new THREE.Vector3() },     // the sky's light, on rain
         uFogColor: { value: new THREE.Vector3() },
-        uAmount: { value: 1 },                        // of spray
-        uPresent: { value: 1 }                        // gulls about
+        uAmount: { value: 1 }                         // of spray
     };
+    var gullsAbout = 1;
+
+    // The camera: on the sand at eye height, looking out to sea (-z in the
+    // three.js scene), its vertical field of view matching a focal length of
+    // 1.5 screen heights. main.js turns it with the pointer and the scroll.
+    var PITCH = 0.03;                    // as in glsl.js: slightly down
+    var camera = new THREE.PerspectiveCamera(2 * Math.atan(0.5 / 1.5) * 180 / Math.PI, 1, 0.1, 70000);
+    camera.position.set(0, 1.7, 0);
+    camera.rotation.order = 'YXZ';
 
     var foam = createFoam(renderer, uniforms);
     var post = createPost(renderer, uniforms);
@@ -242,13 +268,23 @@ function start() {
             new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)),
         createScenePass(uniforms));
     sceneQuad.frustumCulled = false;
-    sceneQuad.renderOrder = 0;
-    var gulls = createGulls(uniforms);
-    gulls.renderOrder = 1;
+    sceneQuad.renderOrder = -1;          // first: it lays down the depth
+    var gulls = createGulls();
     var spray = createSpray(uniforms);
-    spray.renderOrder = 2;
-    world.add(sceneQuad, gulls, spray);
-    var camera = new THREE.Camera();     // unused: every pass projects itself
+    var rain = createRain(uniforms);
+    world.add(sceneQuad, gulls.object, spray);
+    // Rain has its own layer (see rain.js), sharing the scene's depth.
+    var weatherLayer = new THREE.Scene();
+    weatherLayer.add(rain);
+    var overlayTarget = null;
+
+    // Light for the gulls: the sun (or moon), and the sky above with the
+    // bright sea and sand below. three.js's lights divide by pi, so the
+    // intensities give back the shader's own light levels.
+    var sun = new THREE.DirectionalLight(0xffffff, Math.PI);
+    var skyLight = new THREE.HemisphereLight(0xffffff, 0xffffff, Math.PI);
+    world.add(sun, sun.target, skyLight);
+    world.fog = new THREE.FogExp2(0xffffff, 0);
 
     // ---- light and weather
 
@@ -327,7 +363,21 @@ function start() {
         var horizonGrey = luma(scene.horizon);
         uniforms.uFogColor.value.fromArray(lerp3(scene.horizon, [horizonGrey, horizonGrey, horizonGrey], 0.5)).multiplyScalar(0.95);
         // Gulls are out by day, fewer in rain and fog.
-        uniforms.uPresent.value = smoothstep(0.2, 0.8, luma(shown.sun)) * (1 - 0.7 * shownWeather.rain) * (1 - 0.5 * shownWeather.fog);
+        gullsAbout = smoothstep(0.2, 0.8, luma(shown.sun)) * (1 - 0.7 * shownWeather.rain) * (1 - 0.5 * shownWeather.fog);
+
+        // The gulls' light and fog, matching the shader's.
+        sun.color.setRGB(scene.sun[0], scene.sun[1], scene.sun[2]);
+        sun.intensity = Math.PI * smoothstep(-0.03, 0.04, sunDir[1]);
+        toScene(sunDir[0], sunDir[1], sunDir[2], sun.position).multiplyScalar(100);
+        skyLight.color.setRGB(ambient[0] * 1.3, ambient[1] * 1.3, ambient[2] * 1.3);
+        var bounce = [0, 1, 2].map(function (i) { return ambient[i] * 0.7 + scene.sun[i] * 0.12 * Math.max(sunDir[1], 0); });
+        skyLight.groundColor.setRGB(bounce[0], bounce[1], bounce[2]);
+        var fogColor = uniforms.uFogColor.value;
+        world.fog.color.setRGB(fogColor.x, fogColor.y, fogColor.z);
+        // three.js's fog falls off as exp(-(density * d)^2); this matches the
+        // shader's exp(-k * d) at about 40 m, where the gulls fly.
+        var k = shownWeather.fog * 0.03 + shownWeather.rain * 0.006 + 0.0006;
+        world.fog.density = Math.sqrt(k / 40);
     }
 
     function setScene(name) {
@@ -393,21 +443,58 @@ function start() {
         var width = Math.max(1, Math.round(window.innerWidth * scale));
         var height = Math.max(1, Math.round(window.innerHeight * scale));
         renderer.setSize(width, height, false);
+        camera.aspect = width / height;
         if (sceneTarget) sceneTarget.dispose();
-        sceneTarget = hdrTarget(width, height);
+        if (overlayTarget) overlayTarget.dispose();
+        sceneTarget = hdrTarget(width, height, true);
+        overlayTarget = hdrTarget(width, height);
+        overlayTarget.depthBuffer = true;
+        overlayTarget.depthTexture = sceneTarget.depthTexture;
         post.resize(width, height);
         uniforms.uRes.value.set(width, height);
     }
 
-    // stepFoam: whether the foam simulation moves on by dt seconds.
-    function draw(stepFoam, dt) {
-        uniforms.uTime.value = clock();
-        uniforms.uLook.value.set(look.x, look.y);
-        if (stepFoam) foam.update(dt);
+    // Sub-pixel camera offsets for anti-aliasing: a Halton (2, 3) sequence.
+    var JITTER = [];
+    for (var h = 1; h <= 8; h++) {
+        JITTER.push([halton(h, 2) - 0.5, halton(h, 3) - 0.5]);
+    }
+    var frame = 0;
+
+    // animate: whether this is a frame of the running animation (the foam
+    // moves on by dt seconds, the camera is jittered and frames accumulate),
+    // or a single still.
+    function draw(animate, dt) {
+        var t = clock();
+        uniforms.uTime.value = t;
+
+        // The camera: turned by the pointer and scroll, jittered while animating.
+        camera.rotation.set(-(PITCH + look.y), -look.x, 0);
+        var width = uniforms.uRes.value.x;
+        var height = uniforms.uRes.value.y;
+        if (animate) {
+            var j = JITTER[frame++ % JITTER.length];
+            camera.setViewOffset(width, height, j[0], j[1], width, height);
+        } else {
+            camera.clearViewOffset();
+        }
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+        uniforms.uProjectionInverse.value.copy(camera.projectionMatrixInverse);
+        uniforms.uCameraWorld.value.copy(camera.matrixWorld);
+        uniforms.uViewProjection.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+
+        if (animate) foam.update(dt);
         uniforms.uFoamMap.value = foam.texture();
+        gulls.update(t, gullsAbout);
         renderer.setRenderTarget(sceneTarget);
         renderer.render(world, camera);
-        post.render(sceneTarget, { smooth: stepFoam });
+        // The rain layer: cleared to nothing, depth kept from the scene.
+        renderer.setRenderTarget(overlayTarget);
+        renderer.setClearColor(0x000000, 0);
+        renderer.clear(true, false, false);
+        if (uniforms.uRain.value > 0.001) renderer.render(weatherLayer, camera);
+        post.render(sceneTarget, overlayTarget, camera, { smooth: animate });
     }
 
     applyScene();

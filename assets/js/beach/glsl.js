@@ -337,12 +337,16 @@ float waterLine(float x, float t) {
 }
 `;
 
-// Shading the water and sand, the spray between, and the rain (scene only).
+// Shading the water and sand, and the spray between (scene only).
 export const SHADING = /* glsl */ `
-// Lacy foam: dense and opaque when fresh, thinning to a net of strands.
-// density 0..1+; returns coverage 0..1.
-float foamLace(vec2 p, float t, float density, float dist) {
-    if (density < 0.01) return 0.0;
+// Foam as a body: dense where fresh, thinning to lace and rafts. density
+// 0..1+. Returns (opacity, thickness, brightness):
+// - opacity: thin foam is see-through, thick foam hides the water;
+// - thickness: 0 at a strand's edge to 1 deep in a clump;
+// - brightness: thick tops catch the light, folds and thin foam are
+//   greyer, and the bubbles mottle it.
+vec3 foamBody(vec2 p, float t, float density, float dist) {
+    if (density < 0.01) return vec3(0.0);
     vec2 q = vec2(p.x * 0.6, p.y);      // drawn out along the shore
     // Warp the cells so the holes come in all shapes and sizes.
     q += 0.8 * vec2(fbm(q * 0.45 + t * 0.03), fbm(q * 0.45 - t * 0.03 + 4.0));
@@ -353,17 +357,28 @@ float foamLace(vec2 p, float t, float density, float dist) {
     // an even net; fresh foam stays whole.
     d *= mix(smoothstep(0.5, 0.75, clump), 1.0, smoothstep(0.8, 1.2, density));
     float far = smoothstep(5.0, 28.0, dist);
-    if (far >= 1.0) return min(d, 1.0) * 0.7;
+    if (far >= 1.0) return vec3(min(d, 1.0) * 0.6, smoothstep(0.3, 1.0, d), 0.85);
+
     // Big holes bounded by strands, and small bubble holes inside the strands.
     float coarse = cellEdge(q * 1.6, t * 0.25);
     float fine = cellEdge(q * 5.0 + 3.1, t * 0.4);
     float edge = min(coarse, fine * 0.55 + 0.12 * (1.0 - d));
     float width = d * 0.45;
-    float lace = (1.0 - smoothstep(width - 0.07, width + 0.07, edge)) * smoothstep(0.0, 0.2, d);
-    // Fresh foam is a solid white mass, softly mottled.
-    lace = mix(lace, 0.85 + 0.15 * clump, smoothstep(0.9, 1.4, d));
-    // Far away the strands are finer than a pixel: use their average cover.
-    return clamp(mix(lace, min(d, 1.0) * 0.7, far), 0.0, 1.0);
+    // Soft edges, softer further away where a strand spans fewer pixels.
+    float soft = 0.08 + 0.006 * dist;
+    float cover = (1.0 - smoothstep(width - soft, width + soft, edge)) * smoothstep(0.0, 0.2, d);
+    // How deep into the foam: the middle of a strand, or a fresh clump.
+    float thickness = clamp((width - edge) / max(width, 0.05), 0.0, 1.0) * smoothstep(0.15, 1.1, d);
+    thickness = max(thickness, smoothstep(0.9, 1.4, d) * (0.75 + 0.25 * clump));
+    cover = max(cover, smoothstep(0.9, 1.4, d));
+
+    // Bubbles: fine cells shade the surface; thick tops are brightest.
+    float bubbles = smoothstep(0.0, 0.18, cellEdge(q * 11.0 + 7.7, t * 0.6));
+    float brightness = mix(0.7, 1.0, thickness) * mix(0.86, 1.0, bubbles);
+    float opacity = cover * mix(0.55, 1.0, thickness);
+
+    // Far away the strands are finer than a pixel: use their average.
+    return mix(vec3(opacity, thickness, brightness), vec3(min(d, 1.0) * 0.6, smoothstep(0.3, 1.0, d), 0.85), far);
 }
 
 
@@ -451,65 +466,137 @@ vec3 shadeWater(vec3 p, vec3 rd, float dist, float depth, float intoWater, float
     col += uSunCol * specular * 0.12 * sunAboveHorizon();
 
     // Foam: where waves curl and break, the whitewater they leave behind,
-    // and the frothy leading edge of the swash.
-    float leadingEdge = smoothstep(0.0, 0.2, intoWater) * (1.0 - smoothstep(0.3, 1.8, intoWater));
+    // and the swash's edge: a bright frothy roll right at the front (its
+    // thickness varying along the beach), denser foam just behind it,
+    // thinning into lace.
+    float roll = smoothstep(0.0, 0.08, intoWater) * (1.0 - smoothstep(0.25, 0.7, intoWater))
+        * (0.8 + 0.4 * gnoise(vec2(p.x * 0.9, 2.3)));
+    float behind = smoothstep(0.1, 0.4, intoWater) * (1.0 - smoothstep(0.6, 2.4, intoWater));
+    float leadingEdge = max(roll * 1.5, behind * 1.05);
     // Fresh whitewater from the shader, foam that lingers and drifts from the
     // simulation (foam.js), and the swash's frothy edge.
     float density = max(max(surfFoam(p.xz, t), lingeringFoam(p.xz) * 1.15), leadingEdge * 1.1);
     // Lay the foam's pattern along the surface, so it isn't squashed on a
     // steep wave face.
     vec2 foamAt = vec2(p.x, p.z + 1.5 * max(p.y - SEA_LEVEL, 0.0));
-    float foam = foamLace(foamAt, t, density, dist) * exp(-dist * 0.008);
-    // Thick foam is brightest on top and slightly shaded in its folds.
-    float thick = smoothstep(0.3, 1.0, density);
-    return mix(col, foamColor() * mix(0.82, 1.0, thick), foam);
+    vec3 foam = foamBody(foamAt, t, density, dist);
+    // Thin foam shows the water through it; thick foam hides it.
+    return mix(col, foamColor() * foam.z, foam.x * exp(-dist * 0.008));
 }
 
 // ---------------------------------------------------------------- sand
 
-// How sharply the lens renders things at this distance: it is focused on the
-// surf, so the sand at your feet is soft.
+// How much fine detail to draw at this distance: the nearest sand is a
+// little soft in the lens (post.js blurs it too).
 float focus(float dist) {
-    return smoothstep(2.0, 7.0, dist);
+    return smoothstep(1.5, 4.5, dist);
 }
 
+// Sand colour: pale beige-grey quartz with greyer patches, flecked up close
+// with dark mineral grains, bright quartz and the odd reddish grain.
 vec3 sandAlbedo(vec2 p, float dist) {
-    float near = exp(-dist * 0.2) * focus(dist);
-    vec3 albedo = mix(vec3(0.62, 0.46, 0.27), vec3(0.8, 0.66, 0.45), fbm(p * 0.12) * 0.5 + 0.5);
-    albedo *= 1.0 + 0.16 * gnoise(p * 1.7) * exp(-dist * 0.05);
+    vec3 albedo = mix(vec3(0.69, 0.61, 0.49), vec3(0.8, 0.72, 0.58), fbm(p * 0.12) * 0.5 + 0.5);
+    albedo *= 1.0 + 0.1 * gnoise(p * 1.3) * exp(-dist * 0.05);
+    albedo = mix(albedo, albedo * vec3(0.86, 0.85, 0.83), smoothstep(0.15, 0.6, fbm(p * 0.6 + 9.0)) * 0.5);
 
-    // Individual grains: dark minerals and bright quartz, only up close.
-    vec2 grain = floor(p * 90.0);
-    albedo = mix(albedo, albedo * 0.4, step(0.9, hash(grain)) * near);
-    albedo = mix(albedo, albedo * 1.35, step(0.95, hash(grain + 3.1)) * near * 0.8);
+    float near = (1.0 - smoothstep(4.0, 10.0, dist)) * focus(dist);
+    vec2 grain = floor(p * 160.0);
+    float h = hash(grain);
+    albedo = mix(albedo, albedo * 0.5, step(0.92, h) * near);
+    albedo = mix(albedo, albedo * 1.3, step(0.95, hash(grain + 3.1)) * near);
+    albedo = mix(albedo, albedo * vec3(1.08, 0.84, 0.7), step(0.97, hash(grain + 7.9)) * near);
     return albedo;
 }
 
-// Wind ripples that wander and fade in and out, plus fine bumps.
-float sandHeight(vec2 p) {
-    vec2 q = p + 0.9 * vec2(gnoise(p * 0.25), gnoise(p * 0.25 + 7.3));
-    float ripples = sin(q.y * 9.0 + q.x * 1.8) * smoothstep(-0.3, 0.5, gnoise(p * 0.15 + 2.0));
-    return 0.018 * ripples + 0.006 * gnoise(p * 7.0);
+// Wind ripples: crests about 12 cm apart running at a slant across the
+// beach, wandering and forking, with a gentle windward slope and a steep
+// lee face; whole fields of them fade in and out. -0.5..0.5.
+float ripples(vec2 p) {
+    vec2 q = p + 0.06 * vec2(gnoise(p * 2.3), gnoise(p * 2.3 + 5.1))
+               + 0.4 * vec2(gnoise(p * 0.3 + 1.7), gnoise(p * 0.3 + 8.2));
+    float phase = dot(q, vec2(0.55, 0.835)) / 0.12 + 1.2 * gnoise(p * 0.9);
+    float f = fract(phase);
+    float h = f < 0.75 ? f / 0.75 : (1.0 - f) / 0.25;
+    float field = smoothstep(-0.35, 0.3, gnoise(p * 0.22 + 3.0));
+    return (smoothstep(0.0, 1.0, h) - 0.5) * field;
 }
 
-vec3 sandNormal(vec2 p, float dist, out float height) {
-    float near = exp(-dist * 0.08) * mix(0.35, 1.0, focus(dist));
-    float e = 0.01 + dist * 0.003;
-    height = sandHeight(p);
-    float dx = (sandHeight(p + vec2(e, 0.0)) - height) / e;
-    float dz = (sandHeight(p + vec2(0.0, e)) - height) / e;
-    return normalize(vec3(-dx * near, 1.0, SLOPE - dz * near));
+// The sand's height: ripples (scaled by detail, which fades them where
+// they would shimmer or the water has smoothed them), a slow rolling of the
+// beach, and grain-scale roughness up close.
+float sandHeight(vec2 p, float detail) {
+    return 0.008 * ripples(p) * detail + 0.04 * fbm(p * 0.25) + 0.0012 * gnoise(p * 45.0) * detail;
+}
+
+vec3 sandNormal(vec2 p, float detail, float dist, out float height) {
+    float e = 0.006 + dist * 0.0012;
+    height = sandHeight(p, detail);
+    float dx = (sandHeight(p + vec2(e, 0.0), detail) - height) / e;
+    float dz = (sandHeight(p + vec2(0.0, e), detail) - height) / e;
+    return normalize(vec3(-dx, 1.0, SLOPE - dz));
+}
+
+// How high up the beach wave n reached at x: its swash mark.
+float reachOf(float n, float x) {
+    float peak = (0.45 + 0.4 * waveSize(n)) * (1.0 + 0.15 * gnoise(vec2(x * 0.3, n)));
+    return SHORE - 0.8 - MAX_RUNUP * peak + shoreWobble(x);
+}
+
+// Swash marks: each recent wave leaves a thin wavy line of fine sand and
+// froth where it stopped; a later wave that runs further up wipes it out,
+// and older ones fade. 0..1.
+float swashMarks(vec2 p, float t) {
+    float psi = (t * SURF_SPEED + surfOffset(p.x)) / SURF_LENGTH;
+    float n = floor(psi);
+    float f = fract(psi);
+    // How far up the water has been since each mark was left.
+    float highest = f < 0.22 ? waterLine(p.x, t) : reachOf(n, p.x);
+    float wiggle = 0.04 * gnoise(vec2(p.x * 3.0, 1.0));
+    float marks = 0.0;
+    for (int k = 0; k <= 3; k++) {
+        float m = n - float(k);
+        if (k == 0 && f < 0.22) continue;        // still running up
+        float reach = reachOf(m, p.x) + wiggle;
+        if (k > 0 && highest < reach - 0.05) {   // overrun by a later wave
+            highest = min(highest, reach);
+            continue;
+        }
+        highest = min(highest, reach);
+        float line = 1.0 - smoothstep(0.0, 0.05, abs(p.y - reach));
+        marks = max(marks, line * (1.0 - 0.22 * float(k)));
+    }
+    return marks;
 }
 
 vec3 shadeSand(vec3 p, vec3 rd, float dist) {
     vec3 amb = ambientLight();
+
+    // Wet to dry: glassy where the water has only just drained, dark and
+    // damp up to the high-water mark of the last big wave, then pale dry sand.
+    float wetLine = SHORE - 0.8 - MAX_RUNUP * 1.05 + shoreWobble(p.x);
+    float damp = max(smoothstep(wetLine - 1.5, wetLine + 0.4, p.z), uRain * 0.75);
+    float glassy = 1.0 - smoothstep(0.0, 1.8, waterLine(p.x, uTime) - p.z);
+
+    // Ripples fade out before they get finer than a few pixels (the ground
+    // is seen at a slant, so a pixel covers more of it further away), and
+    // the swash smooths them away on wet sand.
+    float footprint = dist * dist * 0.0012 / CAM_HEIGHT;
+    float detail = smoothstep(2.0, 4.0, 0.12 / footprint) * focus(dist) * (1.0 - 0.85 * damp);
+
     float bump;
-    vec3 n = sandNormal(p.xz, dist, bump);
+    vec3 n = sandNormal(p.xz, detail, dist, bump);
+    // Rhomboid marks: the faint diamond lattice draining water leaves on wet
+    // sand, in patches.
+    float lattice = smoothstep(2.0, 4.0, 0.25 / footprint) * damp * smoothstep(-0.2, 0.4, gnoise(p.xz * 0.4 + 6.0));
+    vec2 a = vec2(0.42, 0.91) * 25.0;
+    vec2 b = vec2(-0.42, 0.91) * 25.0;
+    vec2 slope = 0.05 * lattice * (a * cos(dot(p.xz, a)) * sin(dot(p.xz, b)) + b * sin(dot(p.xz, a)) * cos(dot(p.xz, b))) / 25.0;
+    n = normalize(n + vec3(-slope.x, 0.0, -slope.y));
     vec3 albedo = sandAlbedo(p.xz, dist);
-    float crest = smoothstep(-0.018, 0.018, bump);
-    albedo *= mix(0.82, 1.06, crest);   // darker, heavier grains settle in the troughs
+    float crest = smoothstep(-0.004, 0.004, bump - 0.04 * fbm(p.xz * 0.25));
+    albedo *= mix(0.86, 1.04, mix(0.5, crest, detail));   // darker, heavier grains settle in the troughs
     float diffuse = max(dot(n, uSunDir), 0.0);
-    vec3 dry = albedo * (amb * (0.75 + 0.25 * crest) + uSunCol * diffuse);
+    vec3 dry = albedo * (amb * mix(0.72, 1.0, mix(0.5, crest, detail)) + uSunCol * diffuse);
 
     // Grains catching the sun.
     vec2 grain = floor(p.xz * 140.0);
@@ -517,38 +604,46 @@ vec3 shadeSand(vec3 p, vec3 rd, float dist) {
     float glint = pow(max(dot(reflect(rd, facet), uSunDir), 0.0), 40.0);
     dry += uSunCol * glint * step(0.985, hash(grain + 9.0)) * exp(-dist * 0.3) * focus(dist) * sunAboveHorizon() * daylight();
 
-    // Wet sand is darker, richer and nearly mirror-like. The wet band ends at a
-    // faint line of foam residue left where the last big wave reached.
-    float wetLine = SHORE - 0.8 - MAX_RUNUP * 1.05 + shoreWobble(p.x);
-    float wet = max(smoothstep(wetLine - 0.6, wetLine + 0.2, p.z), uRain * 0.75);
-    vec3 flatter = normalize(mix(n, vec3(0.0, 1.0, SLOPE), 0.7));
+    // Wet sand is darker and richer, and reflects the sky; just-drained sand
+    // is nearly a mirror and catches the sun.
+    vec3 flatter = normalize(mix(n, vec3(0.0, 1.0, SLOPE), mix(0.6, 0.95, glassy)));
     float fres = fresnel(dot(-rd, flatter));
-    vec3 wetSand = pow(albedo, vec3(1.25)) * 0.5 * (amb + uSunCol * diffuse) + sky(reflect(rd, flatter), false) * fres * 0.7;
-    vec3 col = mix(dry, wetSand, wet);
-    float residue = (1.0 - smoothstep(0.0, 0.25, abs(p.z - wetLine - 0.1))) * smoothstep(0.1, 0.6, fbm(p.xz * 3.0));
-    return mix(col, foamColor() * 0.8, residue * 0.35);
+    // (wet sand stays warm tan, darker; it doesn't turn grey)
+    vec3 wetSand = albedo * vec3(0.62, 0.55, 0.46) * (amb + uSunCol * max(dot(flatter, uSunDir), 0.0))
+        + sky(reflect(rd, flatter), false) * fres * mix(0.7, 1.0, glassy);
+    vec3 halfway = normalize(uSunDir - rd);
+    wetSand += uSunCol * pow(max(dot(flatter, halfway), 0.0), 300.0) * 0.5 * glassy * sunAboveHorizon();
+    vec3 col = mix(dry, wetSand, max(damp, glassy));
+
+    // Swash marks: fine pale sand and a little froth where recent waves stopped.
+    float marks = swashMarks(p.xz, uTime) * smoothstep(0.1, 0.6, fbm(p.xz * 3.0) + 0.3);
+    col = mix(col, mix(dry * 1.1, foamColor() * 0.8, 0.35), marks * 0.75);
+    return col;
 }
 
 // ---------------------------------------------------------------- spray
 
-// Spray and mist over the surf, per metre. A breaking wave throws up a
-// plume that rises, thins and is blown back off the crest over a couple of
-// seconds; a thin mist hangs low over the whole surf zone.
+// Spray and mist over the surf, per metre. As a wave breaks, a brief, low
+// burst of spray hangs over the lip and is blown back off it; seawater is
+// heavy, so it stays close to the water and is gone in about a second. A
+// faint haze hugs the surf zone.
 float sprayDensity(vec3 p, float t) {
     float fromShore = p.z - SHORE;
     float above = p.y - SEA_LEVEL;
-    float mist = 0.025 * exp(-above / 0.7) * (1.0 - smoothstep(5.0, 30.0, fromShore));
+    float mist = 0.012 * exp(-above / 0.35) * (1.0 - smoothstep(5.0, 30.0, fromShore));
     float psi = surfPhase(p.xz, t);
     float n = floor(psi);
     float since = fract(psi) * SURF_PERIOD;
     float brk = breakDistance(n, p.x);
-    float plume = (1.0 - smoothstep(brk - 3.0, brk + 1.0, fromShore)) * exp(-since / 0.9)
+    float plume = (1.0 - smoothstep(brk - 3.0, brk + 1.0, fromShore)) * exp(-since / 0.55)
         * waveSize(n) * smoothstep(0.0, brk, fromShore);
     if (plume < 0.01) return mist;
     plume *= breakStrength(n, p.xz);
-    float rise = 0.3 + 0.9 * (1.0 - exp(-since / 0.7));
-    float wisps = smoothstep(-0.15, 0.6, fbm(vec2(p.x * 0.9 + t * 0.2, above * 2.2 - since * 1.5 + p.z * 0.5)));
-    return plume * exp(-above / rise) * wisps * 1.1 + mist;
+    // Low over the water, never a rising column.
+    float height = 0.25 + 0.3 * (1.0 - exp(-since / 0.4));
+    // Patchy along the crest and blown back, not streaked upwards.
+    float patches = smoothstep(-0.1, 0.6, fbm(vec2(p.x * 0.7 + t * 0.2, p.z * 1.1 - since * 1.4)));
+    return plume * exp(-above / height) * patches * 0.75 + mist;
 }
 
 // Spray between the camera and a surface tHit away: light it scatters
@@ -569,23 +664,5 @@ vec4 spray(vec3 ro, vec3 rd, float tHit, float t) {
     return vec4(light, 1.0 - exp(-depth));
 }
 
-// Falling rain: streaks in three layers, nearer ones bigger and faster.
-float rainStreaks(vec2 uv, float t) {
-    float sum = 0.0;
-    for (int i = 0; i < 3; i++) {
-        float fi = float(i);
-        float scale = 16.0 + fi * 13.0;
-        vec2 q = vec2(uv.x * scale + uv.y * scale * 0.18 * uWind, uv.y * scale * 0.22);
-        q.y += t * (5.5 - fi * 1.2);
-        vec2 cell = floor(q);
-        vec2 f = fract(q);
-        float h = hash(cell + fi * 17.0);
-        float x0 = 0.15 + 0.7 * hash(cell + fi * 17.0 + 3.1);
-        float streak = (1.0 - smoothstep(0.0, 0.045 + 0.02 * fi, abs(f.x - x0)))
-            * smoothstep(0.0, 0.45, f.y) * (1.0 - smoothstep(0.55, 1.0, f.y));
-        sum += streak * step(1.0 - uRain * 0.55, h) * (0.55 - fi * 0.13);
-    }
-    return sum;
-}
 `;
 

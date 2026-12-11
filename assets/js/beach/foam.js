@@ -14,7 +14,7 @@
  */
 import * as THREE from 'three';
 import { COMMON, SURF } from './glsl.js?v={{ site.time | date: '%s' }}';
-import { VERTEX, fullScreenPass, hdrTarget } from './util.js?v={{ site.time | date: '%s' }}';
+import { RAW_VERTEX, fullScreenPass, hdrTarget } from './util.js?v={{ site.time | date: '%s' }}';
 
 // The patch of beach the simulation covers (x, z), in metres.
 export const FOAM_MIN = [-40, 4];
@@ -65,7 +65,7 @@ export function createFoam(renderer, uniforms) {
     var current = 0;
 
     var pass = fullScreenPass(renderer, new THREE.RawShaderMaterial({
-        vertexShader: VERTEX,
+        vertexShader: RAW_VERTEX,
         fragmentShader: UPDATE,
         uniforms: {
             uPrev: { value: targets[1].texture },
