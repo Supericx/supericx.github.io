@@ -1,8 +1,8 @@
 /*
  * The sound of the surf, made in the browser from filtered noise and timed
- * to the waves that beach.js draws.
+ * to the waves that the beach (assets/js/beach/) draws.
  *
- * Straight ahead (x = 0) beach.js runs its surf on a 9-second clock: a bore
+ * Straight ahead (x = 0) the beach runs its surf on a 9-second clock: a bore
  * of whitewater reaches the shore whenever (wall-clock seconds % 3600) / 9
  * passes a whole number. So, from the clock alone, each wave can be heard
  * breaking out at sea, roaring in, rushing up the sand and fizzing back.
@@ -18,7 +18,7 @@
     var AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
 
-    // Must match SURF_PERIOD and SURF_LENGTH in beach.js.
+    // Must match SURF_PERIOD and SURF_LENGTH in assets/js/beach/glsl.js.
     var PERIOD = 9;
     var LENGTH = 27;
     var VOLUME = 0.5;

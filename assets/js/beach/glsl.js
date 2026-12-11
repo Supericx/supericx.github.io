@@ -1,60 +1,18 @@
+---
+# Jekyll stamps the build into the imports below, so a browser never
+# mixes modules from two versions of the site.
+---
 /*
- * A procedurally rendered beach for the page background.
+ * The beach's GLSL, in pieces shared by the scene (scene.js), the spray
+ * (spray.js), the gulls (gulls.js) and the foam simulation (foam.js), so
+ * they all agree on where the shore is and when each wave breaks.
  *
- * One full-screen WebGL fragment shader draws the sky, sea, surf and sand;
- * there are no images or video.
- *
- * - The light follows the visitor's local time, or the scene they picked
- *   (window.Beach.setScene, remembered in localStorage; ?scene=dawn|day|
- *   golden|dusk|night forces one), and changes gradually. So does the weather
- *   (window.Beach.setWeather: clear, cloudy, rain or fog; 'auto' picks one
- *   per day; ?weather= forces one). It reaches the page
- *   through --paper-light, --paper-shadow-x and --sun-x.
- * - Time follows the wall clock, so the sea carries on seamlessly from page
- *   to page; the scene fades in only on the first page of a visit.
- * - The camera turns slightly with the pointer and tilts down as the page
- *   scrolls (not in zen mode). Its angle carries over to the next page.
- * - It caps at 30 fps, lowers its resolution on slow devices, pauses in
- *   background tabs, and draws a single still frame when the visitor prefers
- *   reduced motion. Without WebGL the CSS gradient on <html> stays visible.
+ * World units are metres: x along the beach, y up, z out to sea, with the
+ * camera standing on the sand at x = 0, z = 0.
  */
-(function () {
-    'use strict';
 
-    var canvas = document.querySelector('.scene');
-    if (!canvas) return;
-
-    var gl = canvas.getContext('webgl', {
-        alpha: false,
-        antialias: false,
-        depth: false,
-        powerPreference: 'low-power'
-    });
-    if (!gl) return;
-
-    var VERTEX_SHADER = 'attribute vec2 aPos; void main() { gl_Position = vec4(aPos, 0.0, 1.0); }';
-
-    var FRAGMENT_SHADER = `
-#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-#else
-precision mediump float;
-#endif
-
-uniform vec2 uRes;
-uniform float uTime;
-uniform vec3 uSunDir;
-uniform vec3 uSunCol;
-uniform vec3 uZenith;
-uniform vec3 uHorizon;
-uniform float uStars;
-uniform vec2 uLook;               // small camera turn (yaw, pitch) in radians, for parallax
-// Weather, each 0..1 (beach.js has already dimmed and greyed the light for it).
-uniform float uCloud;             // cloud cover: 0.35 is a few clouds, 1 overcast
-uniform float uRain;
-uniform float uFog;
-uniform float uWind;
-
+// Constants and noise.
+export const COMMON = /* glsl */ `
 // World units are metres. The camera stands on the beach looking out to sea
 // along +z; the sand slopes gently down into the water.
 const float CAM_HEIGHT = 1.7;
@@ -130,7 +88,10 @@ float cellEdge(vec2 p, float t) {
     }
     return sqrt(d2) - sqrt(d1);
 }
+`;
 
+// Sky, clouds, light and the open sea (scene only; needs the scene uniforms).
+export const SKY = /* glsl */ `
 // ---------------------------------------------------------------- sky
 
 vec3 ambientLight() {
@@ -241,7 +202,10 @@ float oceanWaves(vec2 p, float t, float dist) {
     }
     return height / total;
 }
+`;
 
+// The surf: one clock for every wave, its shape, its foam and the swash.
+export const SURF = /* glsl */ `
 // ---------------------------------------------------------------- surf
 //
 // Sets of long-crested swell roll in towards the beach, one every
@@ -345,7 +309,7 @@ float surfFoam(vec2 p, float t) {
     float brk = breakDistance(n, p.x);
     float broken = (1.0 - smoothstep(brk - 3.0, brk + 1.0, fromShore)) * mix(0.45, 1.0, breakStrength(n, p));
     float since = f * SURF_PERIOD;      // seconds since that crest passed
-    float whitewater = broken * (exp(-since / 1.1) + 0.25 * exp(-since / 3.5));
+    float whitewater = broken * exp(-since / 1.1);
     float next = breakDistance(n + 1.0, p.x);
     float lip = mix(0.975, 0.95, breakStrength(n + 1.0, p));
     float curl = smoothstep(lip, 1.0, f) * (1.0 - smoothstep(next, next + 4.0, fromShore))
@@ -353,6 +317,28 @@ float surfFoam(vec2 p, float t) {
     return max(whitewater, curl);
 }
 
+// 0..1: how far the current wave has washed up the beach at this x. Each
+// bore reaches the shore when the surf phase there passes a whole number,
+// rushes up the sand, then slides back until the next one arrives.
+float runup(float x, float t) {
+    float psi = (t * SURF_SPEED + surfOffset(x)) / SURF_LENGTH;
+    float f = fract(psi);
+    float r = f < 0.22 ? 1.0 - pow(1.0 - f / 0.22, 2.0) : 1.0 - smoothstep(0.22, 1.0, f);
+    return r * (0.45 + 0.4 * waveSize(floor(psi))) * (1.0 + 0.15 * gnoise(vec2(x * 0.3, floor(psi))));
+}
+
+float shoreWobble(float x) {
+    return 0.5 * fbm(vec2(x * 0.5, 1.3));
+}
+
+// Where the water currently reaches up the beach.
+float waterLine(float x, float t) {
+    return SHORE - 0.8 - MAX_RUNUP * runup(x, t) + shoreWobble(x);
+}
+`;
+
+// Shading the water and sand, the spray between, and the rain (scene only).
+export const SHADING = /* glsl */ `
 // Lacy foam: dense and opaque when fresh, thinning to a net of strands.
 // density 0..1+; returns coverage 0..1.
 float foamLace(vec2 p, float t, float density, float dist) {
@@ -419,25 +405,6 @@ vec3 foamColor() {
     return mix(vec3(luminance), light, 0.35) * 1.4;
 }
 
-// 0..1: how far the current wave has washed up the beach at this x. Each
-// bore reaches the shore when the surf phase there passes a whole number,
-// rushes up the sand, then slides back until the next one arrives.
-float runup(float x, float t) {
-    float psi = (t * SURF_SPEED + surfOffset(x)) / SURF_LENGTH;
-    float f = fract(psi);
-    float r = f < 0.22 ? 1.0 - pow(1.0 - f / 0.22, 2.0) : 1.0 - smoothstep(0.22, 1.0, f);
-    return r * (0.45 + 0.4 * waveSize(floor(psi))) * (1.0 + 0.15 * gnoise(vec2(x * 0.3, floor(psi))));
-}
-
-float shoreWobble(float x) {
-    return 0.5 * fbm(vec2(x * 0.5, 1.3));
-}
-
-// Where the water currently reaches up the beach.
-float waterLine(float x, float t) {
-    return SHORE - 0.8 - MAX_RUNUP * runup(x, t) + shoreWobble(x);
-}
-
 vec3 sandAlbedo(vec2 p, float dist);
 
 // One water surface for both the open sea and the thin sheet that washes up
@@ -482,13 +449,13 @@ vec3 shadeWater(vec3 p, vec3 rd, float dist, float depth, float intoWater, float
     float shininess = mix(1800.0, 90.0, 1.0 - exp(-dist * 0.006));
     float specular = pow(max(dot(n, halfway), 0.0), shininess) * (shininess + 8.0) / (8.0 * PI);
     col += uSunCol * specular * 0.12 * sunAboveHorizon();
-    // Bloom: bright glitter spreads a soft glow on the film around it.
-    col += uSunCol * pow(max(dot(n, halfway), 0.0), 40.0) * 0.025 * sunAboveHorizon();
 
     // Foam: where waves curl and break, the whitewater they leave behind,
     // and the frothy leading edge of the swash.
     float leadingEdge = smoothstep(0.0, 0.2, intoWater) * (1.0 - smoothstep(0.3, 1.8, intoWater));
-    float density = max(surfFoam(p.xz, t), leadingEdge * 1.1);
+    // Fresh whitewater from the shader, foam that lingers and drifts from the
+    // simulation (foam.js), and the swash's frothy edge.
+    float density = max(max(surfFoam(p.xz, t), lingeringFoam(p.xz) * 1.15), leadingEdge * 1.1);
     // Lay the foam's pattern along the surface, so it isn't squashed on a
     // steep wave face.
     vec2 foamAt = vec2(p.x, p.z + 1.5 * max(p.y - SEA_LEVEL, 0.0));
@@ -503,7 +470,7 @@ vec3 shadeWater(vec3 p, vec3 rd, float dist, float depth, float intoWater, float
 // How sharply the lens renders things at this distance: it is focused on the
 // surf, so the sand at your feet is soft.
 float focus(float dist) {
-    return smoothstep(3.0, 9.0, dist);
+    return smoothstep(2.0, 7.0, dist);
 }
 
 vec3 sandAlbedo(vec2 p, float dist) {
@@ -581,7 +548,7 @@ float sprayDensity(vec3 p, float t) {
     plume *= breakStrength(n, p.xz);
     float rise = 0.3 + 0.9 * (1.0 - exp(-since / 0.7));
     float wisps = smoothstep(-0.15, 0.6, fbm(vec2(p.x * 0.9 + t * 0.2, above * 2.2 - since * 1.5 + p.z * 0.5)));
-    return plume * exp(-above / rise) * wisps * 1.6 + mist;
+    return plume * exp(-above / rise) * wisps * 1.1 + mist;
 }
 
 // Spray between the camera and a surface tHit away: light it scatters
@@ -620,495 +587,5 @@ float rainStreaks(vec2 uv, float t) {
     }
     return sum;
 }
-
-// ---------------------------------------------------------------- main
-
-void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
-    float t = uTime;
-
-    vec3 ro = vec3(0.0, CAM_HEIGHT, 0.0);
-    vec3 rd = normalize(vec3(uv, 1.5));
-    float c = cos(PITCH + uLook.y);
-    float s = sin(PITCH + uLook.y);
-    rd = vec3(rd.x, rd.y * c - rd.z * s, rd.y * s + rd.z * c);
-    c = cos(uLook.x);
-    s = sin(uLook.x);
-    rd = vec3(rd.x * c + rd.z * s, rd.y, rd.z * c - rd.x * s);
-
-    vec3 col;
-    if (rd.y >= 0.0) {
-        col = sky(rd, true);
-    } else {
-        // The swash is a sheet a few centimetres deep over the sand, which
-        // joins the open sea (offset by the same few centimetres) at the shore.
-        const float SWASH_DEPTH = 0.06;
-        float dist;
-        float tSand = -ro.y / (rd.y + SLOPE * rd.z);
-        vec3 onSand = ro + rd * tSand;
-        if (tSand > 0.0 && onSand.z < SHORE) {
-            dist = tSand;
-            float intoWater = onSand.z - waterLine(onSand.x, t);
-            if (intoWater < 0.0) {
-                col = shadeSand(onSand, rd, dist);
-            } else {
-                float depth = SWASH_DEPTH * smoothstep(0.0, 1.5, intoWater);
-                col = shadeWater(onSand, rd, dist, depth, intoWater, t);
-            }
-        } else {
-            dist = marchSurf(ro, rd, (SEA_LEVEL - ro.y) / rd.y, t);
-            vec3 onSea = ro + rd * dist;
-            float depth = onSea.y + SLOPE * onSea.z + SWASH_DEPTH;
-            col = shadeWater(onSea, rd, dist, depth, onSea.z - waterLine(onSea.x, t), t);
-            vec4 mist = spray(ro, rd, dist, t);
-            col = mix(col, mist.rgb, mist.a);
-        }
-        // Aerial haze, a little darker than the sky so the horizon stays crisp.
-        col = mix(col, uHorizon * 0.75, 1.0 - exp(-dist * 0.0006));
-        // Fog, and the grey veil of heavy rain.
-        col = mix(col, fogColor(), 1.0 - exp(-dist * (uFog * 0.03 + uRain * 0.006)));
-    }
-
-    // ---- the camera
-
-    // Glare: the sun or moon blooms across everything near it, the sea
-    // included, and draws a faint horizontal streak across the lens.
-    float toSun = max(dot(rd, uSunDir), 0.0);
-    float shining = sunAboveHorizon() * (1.0 - 0.85 * uFog) * (1.0 - 0.8 * uCloud * uCloud);
-    // Rain falling in front of the lens, lit by the sky.
-    if (uRain > 0.0) col += ambientLight() * 1.6 * rainStreaks(uv, t);
-    col += uSunCol * shining * (0.5 * pow(toSun, 900.0) + 0.06 * pow(toSun, 60.0) + 0.02 * pow(toSun, 8.0));
-    vec3 sunView = uSunDir;              // the sun's direction in camera space
-    c = cos(uLook.x);
-    s = sin(uLook.x);
-    sunView = vec3(sunView.x * c - sunView.z * s, sunView.y, sunView.z * c + sunView.x * s);
-    c = cos(PITCH + uLook.y);
-    s = sin(PITCH + uLook.y);
-    sunView = vec3(sunView.x, sunView.y * c + sunView.z * s, sunView.z * c - sunView.y * s);
-    if (sunView.z > 0.0) {
-        vec2 sunUv = sunView.xy / sunView.z * 1.5;
-        vec2 off = uv - sunUv;
-        float streak = exp(-abs(off.y) * 260.0) * exp(-abs(off.x) * 2.2);
-        col += uSunCol * vec3(0.75, 0.88, 1.0) * streak * 0.05 * shining;
-    }
-
-    // Exposure and the ACES filmic curve (Narkowicz fit).
-    col *= 0.8;
-    col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);
-    col = pow(col, vec3(1.0 / 2.2));
-
-    // Grade: a touch more color, cool shadows and warm highlights.
-    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    col = mix(vec3(luma), col, 1.06);
-    col += vec3(-0.012, 0.004, 0.018) * (1.0 - luma) * (1.0 - luma);
-    col += vec3(0.018, 0.008, -0.014) * luma * luma;
-
-    // Vignette: the lens darkens slightly towards the corners.
-    col *= 1.0 - 0.22 * smoothstep(0.35, 1.05, length(uv * vec2(0.85, 1.15)));
-
-    // Film grain, a new pattern every 1/24 s, strongest in the midtones.
-    float grain = hash(gl_FragCoord.xy + floor(t * 24.0) * vec2(17.0, 31.0)) - 0.5;
-    col += grain * 0.035 * (1.0 - abs(luma - 0.5) * 1.2);
-    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-}
 `;
 
-    // Lighting presets. Colors are linear RGB; sun elevation and azimuth are
-    // in degrees (azimuth 0 is straight out to sea).
-    var SCENES = {
-        night:  { el: 12, az: -22, sun: [0.11, 0.13, 0.18], zenith: [0.002, 0.004, 0.012], horizon: [0.014, 0.022, 0.045], stars: 1 },
-        dawn:   { el: -3, az: -25, sun: [0.45, 0.25, 0.28], zenith: [0.03, 0.05, 0.16], horizon: [0.55, 0.32, 0.32], stars: 0.2 },
-        day:    { el: 50, az: -35, sun: [1.6, 1.5, 1.35], zenith: [0.05, 0.2, 0.62], horizon: [0.45, 0.62, 0.85], stars: 0 },
-        golden: { el: 6, az: 22, sun: [2.2, 1.2, 0.5], zenith: [0.05, 0.14, 0.42], horizon: [0.95, 0.55, 0.25], stars: 0 },
-        dusk:   { el: -4, az: 10, sun: [0.5, 0.22, 0.2], zenith: [0.025, 0.035, 0.12], horizon: [0.6, 0.25, 0.2], stars: 0.25 }
-    };
-
-    // Local hour -> scene, blended linearly between neighbouring keyframes.
-    var TIMELINE = [
-        [0, 'night'], [5, 'night'], [6, 'dawn'], [7.5, 'golden'], [10, 'day'],
-        [16, 'day'], [18, 'golden'], [19.3, 'dusk'], [20.5, 'night'], [24, 'night']
-    ];
-
-    function lerp(a, b, k) { return a + (b - a) * k; }
-
-    // True after the first page of a visit, so later pages show the scene at
-    // once instead of fading it in again. Storage may be unavailable.
-    function visitedBefore() {
-        try {
-            var seen = sessionStorage.getItem('beach-seen') === '1';
-            sessionStorage.setItem('beach-seen', '1');
-            return seen;
-        } catch (error) {
-            return false;
-        }
-    }
-    function lerp3(a, b, k) { return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; }
-
-    function blend(a, b, k) {
-        return {
-            el: lerp(a.el, b.el, k),
-            az: lerp(a.az, b.az, k),
-            sun: lerp3(a.sun, b.sun, k),
-            zenith: lerp3(a.zenith, b.zenith, k),
-            horizon: lerp3(a.horizon, b.horizon, k),
-            stars: lerp(a.stars, b.stars, k)
-        };
-    }
-
-    function sceneForHour(hour) {
-        for (var i = 1; i < TIMELINE.length; i++) {
-            var start = TIMELINE[i - 1];
-            var end = TIMELINE[i];
-            if (hour <= end[0]) {
-                return blend(SCENES[start[1]], SCENES[end[1]], (hour - start[0]) / (end[0] - start[0]));
-            }
-        }
-        return SCENES.night;
-    }
-
-    // The visitor's choice: 'auto' follows their local time.
-    var CHOICES = ['auto', 'dawn', 'day', 'golden', 'dusk', 'night'];
-    var choice = (function () {
-        var requested = new URLSearchParams(window.location.search).get('scene');
-        if (SCENES[requested]) return requested;
-        try {
-            var saved = localStorage.getItem('beach-scene');
-            if (CHOICES.indexOf(saved) >= 0) return saved;
-        } catch (error) { /* storage unavailable */ }
-        return 'auto';
-    })();
-
-    function chosenScene() {
-        if (SCENES[choice]) return SCENES[choice];
-        var now = new Date();
-        return sceneForHour(now.getHours() + now.getMinutes() / 60);
-    }
-
-    // A new choice fades in over a few seconds, like the light changing.
-    var BLEND_MS = 2500;
-    var shown = null;
-    var fading = null;              // { from, start } while a change is under way
-
-    function currentScene() {
-        var target = chosenScene();
-        if (!fading) return target;
-        var k = Math.min(1, (performance.now() - fading.start) / BLEND_MS);
-        var eased = k * k * (3 - 2 * k);
-        var scene = blend(fading.from, target, eased);
-        if (k >= 1) fading = null;
-        return scene;
-    }
-
-    // Weather: cloud cover, rain, fog and wind, each 0..1, and how far the
-    // sky closes over (overcast), which dims and greys the light.
-    var WEATHERS = {
-        clear:  { cloud: 0.5, rain: 0, fog: 0, wind: 0.3, overcast: 0 },
-        cloudy: { cloud: 0.85, rain: 0, fog: 0.1, wind: 0.5, overcast: 0.65 },
-        rain:   { cloud: 1, rain: 1, fog: 0.3, wind: 0.8, overcast: 1 },
-        fog:    { cloud: 0.5, rain: 0, fog: 1, wind: 0.1, overcast: 0.5 }
-    };
-    var WEATHER_CHOICES = ['auto', 'clear', 'cloudy', 'rain', 'fog'];
-
-    // 'auto' gives each day its own weather, mostly fair.
-    function weatherOfTheDay() {
-        var date = new Date();
-        var seed = date.getFullYear() * 372 + date.getMonth() * 31 + date.getDate();
-        var r = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
-        return r < 0.55 ? 'clear' : r < 0.78 ? 'cloudy' : r < 0.9 ? 'fog' : 'rain';
-    }
-
-    var weatherChoice = (function () {
-        var requested = new URLSearchParams(window.location.search).get('weather');
-        if (WEATHERS[requested]) return requested;
-        try {
-            var saved = localStorage.getItem('beach-weather');
-            if (WEATHER_CHOICES.indexOf(saved) >= 0) return saved;
-        } catch (error) { /* storage unavailable */ }
-        return 'auto';
-    })();
-
-    function chosenWeather() {
-        return WEATHERS[weatherChoice] || WEATHERS[weatherOfTheDay()];
-    }
-
-    var shownWeather = null;
-    var weatherFading = null;       // { from, start } while the weather is turning
-
-    function currentWeather() {
-        var target = chosenWeather();
-        if (!weatherFading) return target;
-        var k = Math.min(1, (performance.now() - weatherFading.start) / BLEND_MS);
-        var eased = k * k * (3 - 2 * k);
-        var from = weatherFading.from;
-        if (k >= 1) weatherFading = null;
-        var weather = {};
-        Object.keys(target).forEach(function (key) {
-            weather[key] = lerp(from[key], target[key], eased);
-        });
-        return weather;
-    }
-
-    // The light under this weather: clouds dim the sun and turn the sky grey,
-    // rain darkens it further, fog pales the horizon and hides the stars.
-    function weathered(scene, weather) {
-        function grey(color) {
-            var luma = 0.3 * color[0] + 0.6 * color[1] + 0.1 * color[2];
-            return [luma, luma, luma * 1.05];
-        }
-        var dim = 1 - 0.75 * weather.overcast - 0.1 * weather.rain;
-        var darken = 1 - 0.3 * weather.rain;
-        var mid = grey(lerp3(scene.horizon, scene.zenith, 0.5));
-        var zenith = lerp3(scene.zenith, mid.map(function (c) { return c * 0.9; }), 0.75 * weather.overcast);
-        var horizon = lerp3(scene.horizon, mid.map(function (c) { return c * 1.1; }), 0.6 * weather.overcast);
-        horizon = lerp3(horizon, grey(horizon).map(function (c) { return c * 1.1; }), 0.4 * weather.fog);
-        return {
-            el: scene.el,
-            az: scene.az,
-            sun: scene.sun.map(function (c) { return c * dim; }),
-            zenith: zenith.map(function (c) { return c * darken; }),
-            horizon: horizon.map(function (c) { return c * darken; }),
-            stars: scene.stars * Math.max(0, 1 - 0.9 * weather.overcast - 0.8 * weather.fog)
-        };
-    }
-
-    function sunDirection(scene) {
-        var el = scene.el * Math.PI / 180;
-        var az = scene.az * Math.PI / 180;
-        return [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
-    }
-
-    function compile(type, source) {
-        var shader = gl.createShader(type);
-        gl.shaderSource(shader, source);
-        gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-            throw new Error(gl.getShaderInfoLog(shader));
-        }
-        return shader;
-    }
-
-    var program = gl.createProgram();
-    try {
-        gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX_SHADER));
-        gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER));
-    } catch (error) {
-        console.warn('Beach background disabled:', error.message);
-        return;
-    }
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        console.warn('Beach background disabled:', gl.getProgramInfoLog(program));
-        return;
-    }
-    gl.useProgram(program);
-
-    // One triangle that covers the whole viewport.
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    var aPos = gl.getAttribLocation(program, 'aPos');
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-
-    var uniforms = {};
-    ['uRes', 'uTime', 'uSunDir', 'uSunCol', 'uZenith', 'uHorizon', 'uStars', 'uLook',
-        'uCloud', 'uRain', 'uFog', 'uWind'].forEach(function (name) {
-        uniforms[name] = gl.getUniformLocation(program, name);
-    });
-
-    // Resolution is a fraction of CSS pixels x device pixel ratio. It starts
-    // at 75% and steps down if frames come in too slowly.
-    var MAX_SCALE = 1.25;
-    var MIN_SCALE = 0.35;
-    var MAX_WIDTH = 1600;
-    var resolution = 0.75;
-    // Scene time follows the wall clock, so moving between pages doesn't
-    // restart the waves. It wraps hourly to stay precise as a 32-bit float.
-    function clock() {
-        return (Date.now() / 1000) % 3600;
-    }
-
-    var seconds = clock();
-
-    var look = { x: 0, y: 0, targetX: 0, targetY: 0 };
-
-    function render() {
-        gl.uniform2f(uniforms.uLook, look.x, look.y);
-        gl.uniform1f(uniforms.uTime, seconds);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
-
-    // The light falling on the paper: warm at golden hour, cool and dim at
-    // night. The stylesheet multiplies the paper by this color.
-    function paperLight(scene) {
-        var sunUp = Math.max(0, Math.sin(scene.el * Math.PI / 180));
-        var light = [0, 1, 2].map(function (i) {
-            return scene.sun[i] * sunUp + scene.horizon[i] * 0.6 + scene.zenith[i] * 0.4;
-        });
-        var peak = Math.max(light[0], light[1], light[2]);
-        var luminance = Math.min(1, 0.3 * light[0] + 0.6 * light[1] + 0.1 * light[2]);
-        var brightness = 0.88 + 0.12 * luminance;
-        var rgb = light.map(function (channel) {
-            return Math.round(255 * brightness * lerp(1, channel / peak, 0.1));
-        });
-        return 'rgb(' + rgb.join(' ') + ')';
-    }
-
-    // Horizontal shadow offset for the paper: away from the sun or moon, and
-    // longer when it is low.
-    function paperShadowX(scene) {
-        var az = scene.az * Math.PI / 180;
-        var el = Math.max(scene.el, 5) * Math.PI / 180;
-        return Math.round(-Math.sin(az) * Math.cos(el) / Math.sin(el + 0.35) * 10);
-    }
-
-    // Which side of the view the sun or moon is on: -1 left to 1 right.
-    // The header's glass catches the light on that side.
-    function sunSide(scene) {
-        return Math.max(-1, Math.min(1, Math.sin(scene.az * Math.PI / 180) * 2.5));
-    }
-
-    function applyScene() {
-        shown = currentScene();
-        shownWeather = currentWeather();
-        var scene = weathered(shown, shownWeather);
-        var root = document.documentElement.style;
-        root.setProperty('--paper-light', paperLight(scene));
-        root.setProperty('--paper-shadow-x', paperShadowX(scene) + 'px');
-        root.setProperty('--sun-x', sunSide(scene).toFixed(2));
-        gl.uniform3fv(uniforms.uSunDir, sunDirection(scene));
-        gl.uniform3fv(uniforms.uSunCol, scene.sun);
-        gl.uniform3fv(uniforms.uZenith, scene.zenith);
-        gl.uniform3fv(uniforms.uHorizon, scene.horizon);
-        gl.uniform1f(uniforms.uStars, scene.stars);
-        gl.uniform1f(uniforms.uCloud, shownWeather.cloud);
-        gl.uniform1f(uniforms.uRain, shownWeather.rain);
-        gl.uniform1f(uniforms.uFog, shownWeather.fog);
-        gl.uniform1f(uniforms.uWind, shownWeather.wind);
-        render();
-    }
-
-    function resize() {
-        var dpr = window.devicePixelRatio || 1;
-        var scale = Math.min(resolution * dpr, MAX_SCALE, MAX_WIDTH / window.innerWidth);
-        canvas.width = Math.round(window.innerWidth * scale);
-        canvas.height = Math.round(window.innerHeight * scale);
-        gl.viewport(0, 0, canvas.width, canvas.height);
-        gl.uniform2f(uniforms.uRes, canvas.width, canvas.height);
-        render();
-    }
-
-    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-    function setScene(name) {
-        if (CHOICES.indexOf(name) < 0 || name === choice) return;
-        choice = name;
-        try {
-            localStorage.setItem('beach-scene', name);
-        } catch (error) { /* storage unavailable */ }
-        // A ?scene= in the address would override the choice on reload.
-        var url = new URL(window.location.href);
-        if (url.searchParams.has('scene')) {
-            url.searchParams.delete('scene');
-            history.replaceState(history.state, '', url);
-        }
-        fading = reduceMotion.matches ? null : { from: shown, start: performance.now() };
-        applyScene();
-        document.dispatchEvent(new CustomEvent('beach:scene', { detail: name }));
-    }
-
-    function setWeather(name) {
-        if (WEATHER_CHOICES.indexOf(name) < 0 || name === weatherChoice) return;
-        weatherChoice = name;
-        try {
-            localStorage.setItem('beach-weather', name);
-        } catch (error) { /* storage unavailable */ }
-        var url = new URL(window.location.href);
-        if (url.searchParams.has('weather')) {
-            url.searchParams.delete('weather');
-            history.replaceState(history.state, '', url);
-        }
-        weatherFading = reduceMotion.matches ? null : { from: shownWeather, start: performance.now() };
-        applyScene();
-        document.dispatchEvent(new CustomEvent('beach:weather', { detail: name }));
-    }
-
-    window.Beach = {
-        choices: CHOICES,
-        scene: function () { return choice; },
-        setScene: setScene,
-        weathers: WEATHER_CHOICES,
-        weather: function () { return weatherChoice; },
-        setWeather: setWeather,
-        // How hard it is raining right now, 0..1, for the sound.
-        rain: function () { return shownWeather ? shownWeather.rain : 0; }
-    };
-
-    applyScene();
-    resize();
-    if (!visitedBefore()) canvas.classList.add('is-arriving');
-    window.addEventListener('resize', resize);
-    setInterval(applyScene, 60 * 1000);
-
-    if (reduceMotion.matches) return;
-
-    // Carry the camera's angle over to the next page, so it eases from there
-    // instead of jumping.
-    try {
-        var saved = JSON.parse(sessionStorage.getItem('beach-look'));
-        if (saved) {
-            look.x = saved.x;
-            look.y = saved.y;
-        }
-    } catch (error) { /* storage unavailable */ }
-    window.addEventListener('pagehide', function () {
-        try {
-            sessionStorage.setItem('beach-look', JSON.stringify({ x: look.x, y: look.y }));
-        } catch (error) { /* storage unavailable */ }
-    });
-
-    // Turn the camera slightly towards the pointer, as if looking through a window.
-    var LOOK_YAW = 0.03;
-    var LOOK_PITCH = 0.015;
-    window.addEventListener('pointermove', function (event) {
-        look.targetX = (event.clientX / window.innerWidth - 0.5) * LOOK_YAW;
-        look.targetY = (0.5 - event.clientY / window.innerHeight) * LOOK_PITCH;
-    });
-
-    // Reading down a long page tilts the view slightly down towards the sand.
-    var SCROLL_PITCH = 0.035;
-    function scrollPitch() {
-        if (document.documentElement.classList.contains('zen')) return 0;
-        var scrollable = document.documentElement.scrollHeight - window.innerHeight;
-        return scrollable > 0 ? (window.scrollY / scrollable) * SCROLL_PITCH : 0;
-    }
-
-    var FRAME_INTERVAL = 1000 / 30;
-    var SLOW_FRAME = 1000 / 20;
-    var lastFrame = 0;
-    var slowFrames = 0;
-
-    function loop(now) {
-        requestAnimationFrame(loop);
-        var elapsed = now - lastFrame;
-        if (elapsed < FRAME_INTERVAL) return;
-
-        // Ignore long gaps (background tab, first frame); otherwise step the
-        // resolution down after a run of slow frames.
-        if (lastFrame && elapsed < 1000) {
-            slowFrames = elapsed > SLOW_FRAME ? slowFrames + 1 : 0;
-            if (slowFrames > 20 && resolution > MIN_SCALE) {
-                resolution = Math.max(MIN_SCALE, resolution * 0.8);
-                slowFrames = 0;
-                resize();
-            }
-        }
-        lastFrame = now;
-        seconds = clock();
-        if (fading || weatherFading) applyScene();
-        look.x += (look.targetX - look.x) * 0.06;
-        look.y += (look.targetY - scrollPitch() - look.y) * 0.06;
-        render();
-    }
-
-    requestAnimationFrame(loop);
-})();
