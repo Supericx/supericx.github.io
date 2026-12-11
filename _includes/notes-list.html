@@ -17,6 +17,7 @@ Parameters: notes (the notes to show, newest first), limit (optional).
             {%- endif %}
         </div>
         <a class="journal__link" href="{{ note.url }}" aria-label="Open note from {{ note.date | date: '%B %-d, %Y' }}">{% if words > 90 %}more{% else %}open{% endif %} →</a>
+        {% include share.html item=note compact=true %}
     </li>
     {%- endfor %}
 </ul>

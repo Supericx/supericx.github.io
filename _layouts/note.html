@@ -13,12 +13,9 @@ layout: default
         <span>
             {%- if page.previous %}<a href="{{ page.previous.url }}">← older</a>{% endif -%}
         </span>
-        {% assign share_title = "A note by " | append: site.name %}
-        {% include share.html title=share_title %}
+        {% include share.html item=page %}
         <span>
             {%- if page.next %}<a href="{{ page.next.url }}">newer →</a>{% endif -%}
         </span>
     </footer>
 </article>
-
-<script src="/assets/js/share.js?v={{ site.time | date: '%s' }}" defer></script>

@@ -162,7 +162,6 @@ ul {
     width: 100%;
     height: 100%;
     z-index: -1;
-    view-transition-name: scene;
 }
 // Hidden while its shaders compile on the first page of a visit, then
 // fades in.
@@ -198,6 +197,7 @@ ul {
 // top to bottom: light falling from above, the slight bend of the sheet
 // (edges a touch darker), the scene's light color (set by beach.js: warm at
 // golden hour, cool and dim at night), embossed grain, and faint mottling.
+$paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeConvolveMatrix order='3' kernelMatrix='-1 -1 0 -1 0 1 0 1 1' bias='.5' edgeMode='wrap' preserveAlpha='true'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='.15' intercept='.925'/%3E%3CfeFuncG type='linear' slope='.17' intercept='.915'/%3E%3CfeFuncB type='linear' slope='.205' intercept='.8975'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23g%29'/%3E%3C/svg%3E");
 .paper {
     position: relative;
     padding: $space-xl clamp(1.1rem, 6vw, 2rem);
@@ -207,7 +207,7 @@ ul {
         linear-gradient(172deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 35%, rgba(60, 45, 25, 0.05)),
         linear-gradient(90deg, rgba(60, 45, 25, 0.05), rgba(60, 45, 25, 0) 7%, rgba(60, 45, 25, 0) 93%, rgba(60, 45, 25, 0.06)),
         linear-gradient(var(--paper-light, #fff), var(--paper-light, #fff)),
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeConvolveMatrix order='3' kernelMatrix='-1 -1 0 -1 0 1 0 1 1' bias='.5' edgeMode='wrap' preserveAlpha='true'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='.15' intercept='.925'/%3E%3CfeFuncG type='linear' slope='.17' intercept='.915'/%3E%3CfeFuncB type='linear' slope='.205' intercept='.8975'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23g%29'/%3E%3C/svg%3E"),
+        $paper-grain,
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .46 0 0 0 0 .33 0 0 0 .32 -.135'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23m%29'/%3E%3C/svg%3E");
     background-size: 100% 100%, 100% 100%, 100% 100%, 300px 300px, 640px 640px;
     background-blend-mode: normal, normal, multiply, multiply, normal;
@@ -231,7 +231,6 @@ ul {
 .sheet {
     position: relative;
     isolation: isolate;
-    view-transition-name: sheet;
 }
 .sheet::before, .sheet::after {
     content: "";
@@ -693,11 +692,7 @@ html.zen-idle * {
 .journal__text p + p { margin-top: $space-xs; }
 .journal__text a { position: relative; z-index: 1; text-decoration: underline; }
 .page-follow { margin-bottom: 0; font-size: 0.94rem; }
-@media screen and (max-width: 699px) {
-    .journal__entry { grid-template-columns: 1fr auto; row-gap: 4px; }
-    .journal__text { grid-column: 1 / -1; grid-row: 2; }
-    .journal__link { grid-column: 2; grid-row: 1; }
-}
+
 
 // A note's own page is an index card rather than a letter-size sheet:
 // smaller, with faint blue rules under the lines and a red one under the date.
@@ -742,7 +737,16 @@ html.zen-idle * {
 .note__footer > :last-child {
     text-align: right;
 }
+// Full-size sharing on each page, discreet shortcuts beside desktop entries.
+.paper-tools { display: flex; align-items: center; justify-content: space-between; margin: -10px 0 12px; }
+.paper-tools .back-link { margin: 0; }
+// Reserve the space before the deferred share handler loads.
 .share-button {
+    display: inline-flex;
+    visibility: hidden;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     padding: 0 12px;
     min-height: 44px;
     border: 1px solid var(--color-rule);
@@ -752,10 +756,82 @@ html.zen-idle * {
     font: inherit;
     cursor: pointer;
 }
+.can-share .share-button { visibility: visible; }
 .share-button:hover {
     border-color: var(--color-link);
     background-color: var(--ink-wash);
 }
+.paper-tools .share-button, .share-button--compact, .share-button svg { display: none; }
+@media (min-width: 700px) and (pointer: fine) {
+    .paper-tools .share-button, .share-button--compact { display: inline-flex; }
+    .share-button svg { display: block; }
+    .share-button--compact {
+        position: relative;
+        border: 0;
+        width: 44px;
+        padding: 0;
+    }
+    .toc__entry {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 8px;
+    }
+    .toc__summary { grid-column: 1 / -1; }
+    .journal__entry { grid-template-columns: max-content 1fr auto auto; }
+    .journal__entry .share-button { align-self: center; }
+}
+@media (max-width: 699px), (pointer: coarse) {
+    .share-button { text-transform: lowercase; }
+}
+@media (max-width: 699px) {
+    .journal__entry { grid-template-columns: 1fr auto; row-gap: 4px; }
+    .journal__text { grid-column: 1 / -1; grid-row: 2; }
+    .journal__link { grid-column: 2; grid-row: 1; }
+}
+.share-dialog {
+    color: var(--color-fg);
+    padding: 18px 24px 12px;
+    border: 1px solid var(--color-rule);
+    border-radius: 5px;
+    box-sizing: border-box;
+    width: min(25rem, calc(100vw - 2rem));
+    margin: auto;
+    background: var(--color-paper);
+    box-shadow: 0 16px 44px rgba(24, 18, 8, .28);
+}
+.share-dialog::backdrop { background: rgba(15, 17, 21, .24); }
+.share-dialog form, .share-actions { display: flex; align-items: center; gap: 10px; }
+.share-dialog form { justify-content: space-between; }
+.share-dialog h2 { font-weight: 700; font-size: 1.35rem; margin: 0; }
+.share-dialog p { font: 1.15rem/1.4 $font-serif; margin: 4px 0 14px; }
+.share-dialog input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px;
+    border: 1px solid var(--color-rule);
+    color: inherit;
+    background: rgba(255,255,255,.45);
+    font: 1rem/1.5 $font-mono;
+}
+.share-dialog button, .share-actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-link);
+    font: inherit;
+    border: 0;
+    background: none;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 6px;
+    cursor: pointer;
+}
+.share-dialog form button { font-size: 1.5rem; margin-right: -10px; }
+.share-dialog button:hover, .share-actions a:hover { background: var(--ink-wash); }
+.share-actions { margin-top: 10px; flex-wrap: wrap; }
+.share-dialog [data-copy] { background: var(--color-link); color: var(--color-paper); border-radius: 6px; padding-inline: 12px; }
+.share-dialog [role="status"] { min-height: 1.6em; }
+
 .note__footer a, .post-actions a { display: inline-flex; min-height: 44px; align-items: center; }
 @media screen and (min-width: $bp-mobile) {
     .sheet--note .paper {
@@ -997,127 +1073,40 @@ html.zen-idle * {
 // PAGE TRANSITIONS
 // ===================
 
-// Opt in only when motion is welcome. Both directions use the same
-// lift, so a return sets the leaf back down with the corner landing last.
-@media (prefers-reduced-motion: no-preference) {
-    @view-transition { navigation: auto; }
-}
-
-.header { view-transition-name: header; }
-
-@property --curl {
-    syntax: "<length>";
-    inherits: true;
-    initial-value: 0px;
-}
-$turn: 430ms;
-// The new document needs a moment to paint its first frame. Keep the
-// previous scene behind the travelling paper until the handoff.
-::view-transition-old(scene) { animation: handoff $turn ease-in both; z-index: 1; }
-::view-transition-new(scene) { animation: none; }
-@keyframes handoff {
-    72% { opacity: 1; }
-    100% { opacity: 0; }
-}
-::view-transition-group(sheet-out), ::view-transition-group(sheet) {
-    animation-duration: $turn;
+// The paper moves in the document. No full-screen snapshot covers the
+// running WebGL canvas, and the lower page never translates or scales.
+html { scrollbar-gutter: stable; }
+.paper:focus { outline: none; }
+.sheet.departing, .fold-shadow {
     pointer-events: none;
-}
-::view-transition-image-pair(sheet-out), ::view-transition-image-pair(sheet) {
-    isolation: auto;
-}
-::view-transition-old(sheet-out), ::view-transition-new(sheet) {
-    mix-blend-mode: normal;
-    animation: none;
-}
-
-// Fold the upper right corner across a diagonal. The exposed reverse
-// is lit at the bend and casts a narrower shadow near each attached end.
-// Use lengths, so flipping a long essay doesn't enlarge the fold.
-@mixin lifted-sheet {
     z-index: 2;
-    filter: drop-shadow(4px 10px 9px rgba(41, 24, 10, 0.3));
+    user-select: none;
 }
-@mixin turned-leaf($direction) {
-    transform-origin: 40% min(38vh, 50%);
-    animation: turn-leaf $turn linear $direction both;
-    background:
-        linear-gradient(to left, transparent calc(var(--curl) * .927), #745a3d calc(var(--curl) * .93)),
-        linear-gradient(var(--unfold, to bottom), transparent calc(var(--curl) * .927), #765536 calc(var(--curl) * .93)),
-        linear-gradient(var(--bend, 225deg),
-            #d9ccb4 calc(var(--curl) * .68),
-            #fffdf5 calc(var(--curl) * .755),
-            #ede4d2 calc(var(--curl) * .96),
-            #dbcfbb calc(var(--curl) * 1.17),
-            #f8f2e5 calc(var(--curl) * 1.31));
-    clip-path: polygon(0 0, calc(100% - var(--curl)) 0,
-        calc(100% - var(--curl) * 0.54) calc(var(--curl) * 0.42),
-        100% var(--curl), 100% 100%, 0 100%);
+.sheet.departing, .sheet.underneath { transition: none; }
+.sheet.turning { z-index: 3; }
+.sheet.turning::before, .sheet.turning::after { display: none; }
+.fold-shadow {
+    z-index: 4;
+    filter: drop-shadow(-4px 7px 11px rgba(54, 35, 15, 0.24)) drop-shadow(2px 2px 2px rgba(54, 35, 15, 0.13));
 }
-@mixin curled-face {
-    // The union of two masks reveals just the turned-back triangle.
-    mask-image: linear-gradient(to left, transparent calc(var(--curl) * .93), #000a calc(var(--curl) * .934), #000 calc(var(--curl) * 1.04)),
-                linear-gradient(var(--unfold, to bottom), transparent calc(var(--curl) * .93), #0009 calc(var(--curl) * .934), #000 calc(var(--curl) * 1.08));
+.fold-shadow > div {
+    position: absolute;
+    inset: 0;
+    background-color: var(--color-paper);
+    background-image:
+        linear-gradient(var(--direction),
+            #8f826c var(--crease),
+            #e3d9ca calc(var(--crease) + 1px),
+            #fffefa calc(var(--crease) + var(--span) * .11),
+            #fffefa calc(var(--crease) + var(--span) * .25),
+            #f7f2eb calc(var(--crease) + var(--span) * .59),
+            #eae1d6 calc(var(--crease) + var(--span) * .89),
+            #fcf9f0 calc(var(--crease) + var(--span))),
+        linear-gradient(var(--paper-light, #fff), var(--paper-light, #fff)),
+        $paper-grain;
+    background-size: 100% 100%, 100% 100%, 300px 300px;
+    background-blend-mode: multiply;
 }
-::view-transition-group(sheet-out) { @include lifted-sheet; }
-::view-transition-image-pair(sheet-out) { @include turned-leaf(normal); }
-::view-transition-old(sheet-out) { @include curled-face; }
-::view-transition-group(sheet) { z-index: 1; }
-::view-transition-new(sheet) {
-    animation: uncover $turn ease-out both;
-}
-
-html:active-view-transition-type(back) {
-    &::view-transition-group(sheet) { @include lifted-sheet; }
-    &::view-transition-image-pair(sheet) { @include turned-leaf(reverse); }
-    &::view-transition-new(sheet) { animation: none; @include curled-face; }
-    &::view-transition-group(sheet-out) { z-index: 1; filter: none; }
-    &::view-transition-image-pair(sheet-out) {
-        animation: none;
-        background: none;
-        clip-path: none;
-    }
-    &::view-transition-old(sheet-out) {
-        mask-image: none;
-        animation: cover $turn ease-out both;
-    }
-}
-// Turning at the end of an essay lifts the bottom corner in view.
-html:active-view-transition-type(foot) {
-    &:not(:active-view-transition-type(back))::view-transition-image-pair(sheet-out),
-    &:active-view-transition-type(back)::view-transition-image-pair(sheet) {
-        --unfold: to top;
-        --bend: 315deg;
-        transform-origin: 40% calc(100% - 36vh);
-        clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--curl)),
-            calc(100% - var(--curl) * .54) calc(100% - var(--curl) * .42),
-            calc(100% - var(--curl)) 100%, 0 100%);
-    }
-}
-@keyframes turn-leaf {
-    0% {
-        --curl: 0px;
-        transform: perspective(1500px) translate(0,0) rotateY(0deg) rotate(0deg);
-        animation-timing-function: cubic-bezier(.34,0,.69,.4);
-    }
-    19% {
-        --curl: min(10vw, 79px);
-        transform: perspective(1500px) translate(-6%, -4px) rotateY(-2.2deg) rotate(-0.7deg);
-        animation-timing-function: cubic-bezier(.29,.15,.64,.66);
-    }
-    100% {
-        --curl: min(49vw, 398px);
-        transform: perspective(1500px) translate(calc(-51vw - 62%), -4vh) rotateY(-14deg) rotate(-5deg);
-    }
-}
-@keyframes uncover {
-    from { transform: translateY(4px) scale(.992); filter: brightness(.89); }
-}
-@keyframes cover {
-    75% { opacity: 1; }
-    100% { transform: translateY(4px) scale(.992); filter: brightness(.89); opacity: 0; }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .scene.is-arriving { animation: none; }
     .header, .sheet, .scene-panel, .zen-dock, html.zen .header, html.zen .sheet,

@@ -1,34 +1,34 @@
-// Bookmark the reader's position on the sheet. The last paragraph, rather
-// than the links underneath it, sets the end of the reading range.
-(function () {
-    'use strict';
-    var mark = document.querySelector('.bookmark');
-    var text = document.querySelector('.prose');
-    if (!mark || !text) return;
-    var link = mark.querySelector('a');
-    var label = link.querySelector('span');
-    var end = 0;
-    var previous = -1;
+// Measure the last paragraph, excluding navigation below it. Observe only
+// the current sheet and release the old one as soon as a new page arrives.
+let mark, text, end, previous;
+const observer = window.ResizeObserver && new ResizeObserver(measure);
 
-    function update() {
-        if (end <= 0) return;
-        var percent = Math.round(100 * Math.min(1, Math.max(0, scrollY / end)));
-        if (percent === previous) return;
-        previous = percent;
-        label.textContent = percent + '%';
-        link.setAttribute('aria-label', percent + '% read. Back to top');
-        mark.style.setProperty('--read', percent + '%');
-    }
+function update() {
+    if (!mark || end <= 0) return;
+    const percent = Math.round(100 * Math.min(1, Math.max(0, scrollY / end)));
+    if (percent === previous) return;
+    previous = percent;
+    mark.querySelector('span').textContent = percent + '%';
+    mark.querySelector('a').setAttribute('aria-label', percent + '% read. Back to top');
+    mark.style.setProperty('--read', percent + '%');
+}
 
-    function measure() {
-        end = text.getBoundingClientRect().bottom + scrollY - innerHeight;
-        mark.hidden = end <= 0;
-        update();
-    }
+function measure() {
+    if (!mark) return;
+    end = text.getBoundingClientRect().bottom + scrollY - innerHeight;
+    mark.hidden = end <= 0;
+    update();
+}
 
-    addEventListener('scroll', update, { passive: true });
-    addEventListener('resize', measure);
-    addEventListener('pageshow', measure);
-    if (window.ResizeObserver) new ResizeObserver(measure).observe(mark.parentElement);
+export function trackReading(sheet) {
+    if (observer) observer.disconnect();
+    mark = sheet.querySelector('.bookmark');
+    text = sheet.querySelector('.prose');
+    previous = -1;
+    if (mark && observer) observer.observe(sheet);
     measure();
-})();
+}
+
+addEventListener('scroll', update, { passive: true });
+addEventListener('resize', measure);
+addEventListener('pageshow', measure);

@@ -2,7 +2,10 @@
 layout: default
 ---
 <article>
-    {%- include back-link.html url="/posts/" label="posts" %}
+    <div class="paper-tools">
+        {%- include back-link.html url="/posts/" label="posts" %}
+        {% include share.html item=page %}
+    </div>
     <h1 class="page-title post__title">{{ page.title }}</h1>
     <time class="post__date" datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%B %-d, %Y' }}</time>
 
@@ -12,7 +15,7 @@ layout: default
 
     <footer class="post-actions">
         <a href="/posts/">All posts</a>
-        {% include share.html title=page.title %}
+        {% include share.html item=page %}
         <a href="#top">Back to top ↑</a>
     </footer>
 
@@ -27,6 +30,3 @@ layout: default
     </nav>
     {%- endif %}
 </article>
-
-<script src="/assets/js/share.js?v={{ site.time | date: '%s' }}" defer></script>
-<script src="/assets/js/reading.js?v={{ site.time | date: '%s' }}" defer></script>

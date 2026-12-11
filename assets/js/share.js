@@ -1,66 +1,61 @@
-/*
- * Shared by article pages and note cards.
- *
- * On a phone or tablet it opens the system share sheet. On a computer it
- * copies the note's link and says so for a moment. Where the browser can do
- * neither, the button stays hidden.
- */
+// A single menu handles both full pages and compact buttons in the indexes.
+// Delegation keeps the buttons working when the reader turns a page.
 (function () {
     'use strict';
+    const dialog = document.querySelector('.share-dialog');
+    const url = dialog.querySelector('input');
+    const title = dialog.querySelector('#share-title');
+    const status = dialog.querySelector('[role="status"]');
+    const native = dialog.querySelector('[data-native]');
 
-    var button = document.querySelector('.share-button');
-    if (!button) return;
+    let excerpt;
 
-    var url = button.dataset.shareUrl;
-    var title = button.dataset.shareTitle;
-    var text = button.dataset.shareText;
-    var useSheet = !!navigator.share && window.matchMedia('(pointer: coarse)').matches;
-    var canCopy = !!(navigator.clipboard && navigator.clipboard.writeText) || !!document.queryCommandSupported;
-    if (!useSheet && !canCopy) return;
-
-    var label = useSheet ? 'share' : 'copy link';
-    var timer = null;
-    button.textContent = label;
-    button.hidden = false;
-
-    function say(message) {
-        button.textContent = message;
-        clearTimeout(timer);
-        timer = setTimeout(function () {
-            button.textContent = label;
-        }, 2000);
+    function showMenu() {
+        if (!dialog.open) dialog.showModal();
     }
 
-    // The older way to copy, for browsers that refuse the clipboard API.
-    function copyBySelection() {
-        var field = document.createElement('textarea');
-        field.value = url;
-        field.setAttribute('readonly', '');
-        field.style.position = 'fixed';
-        field.style.opacity = '0';
-        document.body.appendChild(field);
-        field.select();
-        var copied = false;
+    async function systemShare() {
         try {
-            copied = document.execCommand('copy');
-        } catch (error) { /* not allowed */ }
-        field.remove();
-        return copied;
+            await navigator.share({title: title.textContent, text: excerpt, url: url.value});
+            dialog.close();
+        } catch (error) {
+            // Dismissing the native sheet is intentional. Other errors still
+            // leave the reader with a usable link.
+            if (error.name !== 'AbortError') showMenu();
+        }
     }
 
-    button.addEventListener('click', function () {
-        if (useSheet) {
-            // Closing the sheet without sharing rejects; that's fine.
-            navigator.share({ title: title, text: text, url: url }).catch(function () {});
-            return;
-        }
-        var copying = navigator.clipboard && navigator.clipboard.writeText
-            ? navigator.clipboard.writeText(url)
-            : Promise.reject();
-        copying.then(function () {
-            say('link copied');
-        }, function () {
-            say(copyBySelection() ? 'link copied' : 'couldn\u2019t copy');
-        });
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-share-url]');
+        if (!button) return;
+        url.value = button.dataset.shareUrl;
+        title.textContent = button.dataset.shareTitle;
+        excerpt = button.dataset.shareText;
+        status.textContent = '';
+        dialog.querySelector('[data-email]').href = 'mailto:?subject=' +
+            encodeURIComponent(title.textContent) + '&body=' + encodeURIComponent(url.value);
+        native.hidden = !navigator.share;
+        if (navigator.share && matchMedia('(pointer: coarse)').matches) systemShare();
+        else showMenu();
     });
+
+    native.addEventListener('click', systemShare);
+    url.addEventListener('click', () => url.select());
+    dialog.addEventListener('click', function (event) {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right ||
+            event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    });
+    dialog.querySelector('[data-copy]').addEventListener('click', async function () {
+        try {
+            await navigator.clipboard.writeText(url.value);
+            status.textContent = 'Link copied';
+        } catch (error) {
+            url.focus();
+            url.select();
+            status.textContent = 'Select Copy to copy the highlighted link.';
+        }
+    });
+    document.documentElement.classList.add('can-share');
 })();

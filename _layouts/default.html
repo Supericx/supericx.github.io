@@ -49,47 +49,9 @@
     <link rel="preload" href="/assets/fonts/inconsolata-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/assets/css/main.css?v={{ site.time | date: '%s' }}">
 
-    <!-- The incoming sheet must have a direction before its first paint. -->
-    <script>
-        addEventListener('pageswap', function (event) {
-            var sheet = document.querySelector('.sheet');
-            if (!event.viewTransition || !sheet) return;
-            sheet.style.viewTransitionName = 'sheet-out';
-        });
-        addEventListener('pagereveal', function (event) {
-            var sheet = document.querySelector('.sheet');
-            if (sheet) sheet.style.viewTransitionName = '';
-            var turn = event.viewTransition;
-            if (!turn) return;
-            turn.ready.catch(function () {});
-            if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                turn.skipTransition();
-                return;
-            }
-            var nav = window.navigation && navigation.activation;
-            if (!nav || !nav.from || !nav.from.url || !turn.types) return;
-            // Browser history takes precedence. A link to the parent index
-            // (including the header link) also puts the previous sheet back.
-            var from = new URL(nav.from.url);
-            function linksToSource(selector) {
-                return Array.prototype.some.call(document.querySelectorAll(selector), function (link) {
-                    return link.pathname === from.pathname;
-                });
-            }
-            var returning = nav.navigationType === 'traverse'
-                ? nav.entry.index < nav.from.index
-                : location.pathname === '/' || linksToSource('.toc__row, .journal__link, .project-card a');
-            if (returning) turn.types.add('back');
-            if (linksToSource('.post-nav a')) turn.types.add('foot');
-        });
-    </script>
     <!-- The beach background's modules find three.js here (assets/js/beach/). -->
     <script type="importmap">
         { "imports": { "three": "/assets/js/vendor/three.min.js?v={{ site.time | date: '%s' }}" } }
-    </script>
-    <!-- Start fetching a page when the pointer rests on its link. -->
-    <script type="speculationrules">
-        { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
     </script>
 </head>
 
@@ -106,13 +68,17 @@
                 <a href="#top" aria-label="Back to top"><span aria-hidden="true"></span></a>
             </div>
             {% endif %}
-            <main id="main-content" class="paper">
+            <main id="main-content" class="paper" tabindex="-1">
                 {{ content }}
             </main>
         </div>
     </div>
 
     {% include scene-controls.html %}
+    {% include share-dialog.html %}
+
+    <script type="module" src="/assets/js/pages.js?v={{ site.time | date: '%s' }}"></script>
+    <script src="/assets/js/share.js?v={{ site.time | date: '%s' }}" defer></script>
 
     <script type="module" src="/assets/js/beach/main.js?v={{ site.time | date: '%s' }}"></script>
     <script src="/assets/js/surf-sound.js?v={{ site.time | date: '%s' }}" defer></script>
