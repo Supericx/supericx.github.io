@@ -75,6 +75,7 @@
             const hour = new Date().getHours();
             if (still && Date.now() - still.at < 60 * 60 * 1000) {
                 root.style.setProperty('--still', 'url(' + still.image + ')');
+                if (still.bands) root.style.setProperty('--still-bands', still.bands);
                 for (const [name, value] of Object.entries(still.light || {})) root.style.setProperty(name, value);
             } else if (hour < 6 || hour >= 20) {
                 root.classList.add('after-dark');

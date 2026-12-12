@@ -57,11 +57,12 @@
 
 html {
     // Shown until the scene's first frame: the last frame the beach kept
-    // (--still, set in default.html's head), else a sky for the time of day.
-    // The gradient stays when WebGL is unavailable.
+    // (--still, over its colours as a gradient while the image decodes; both
+    // set in default.html's head), else a sky for the time of day. The
+    // gradient stays when WebGL is unavailable.
     background:
         var(--still, none) center / cover no-repeat fixed,
-        linear-gradient(#7da6d8 0%, #c9dbe8 42%, #5b9fb0 44%, #a9cfcf 62%, #d9c9a8 72%, #cbb38c 100%) fixed;
+        var(--still-bands, linear-gradient(#7da6d8 0%, #c9dbe8 42%, #5b9fb0 44%, #a9cfcf 62%, #d9c9a8 72%, #cbb38c 100%)) fixed;
     // Keep content aligned when switching between short and long pages.
     scrollbar-gutter: stable;
 }
