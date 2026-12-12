@@ -49,8 +49,11 @@ test('phone menu updates the section, dismisses, and survives a change to deskto
 test('with reduced motion the panel opens still, and the menu works from the keyboard', async t => {
     const page = await open(t, 390, { reducedMotion: 'reduce' });
     await page.locator('.scene-button').click();
-    await page.locator('#scene-panel [data-scene="day"]').click();
-    assert.equal(await page.locator('#scene-panel [data-scene="day"]').getAttribute('aria-pressed'), 'true');
+    // Without a GPU (as on GitHub's runners) there is no beach and no choice of scene.
+    if (await page.evaluate(() => Boolean(window.Beach))) {
+        await page.locator('#scene-panel [data-scene="day"]').click();
+        assert.equal(await page.locator('#scene-panel [data-scene="day"]').getAttribute('aria-pressed'), 'true');
+    }
     assert.equal(await page.locator('#scene-panel').evaluate(el => el.getAnimations().length), 0);
     await page.keyboard.press('Escape');
     await page.locator('.menu-button').focus();

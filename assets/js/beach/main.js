@@ -84,9 +84,14 @@ function start() {
     const canvas = document.querySelector('.scene');
     if (!canvas) return;
 
+    // Without a GPU (WebGL drawn in software) the beach would freeze the
+    // page, so the gradient stays instead.
     let renderer;
     try {
-        renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false });
+        renderer = new THREE.WebGLRenderer({
+            canvas, antialias: false, alpha: false, depth: false, stencil: false,
+            failIfMajorPerformanceCaveat: true
+        });
     } catch (error) {
         console.warn('Beach background disabled:', error.message);
         return;
