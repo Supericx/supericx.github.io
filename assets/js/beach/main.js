@@ -458,6 +458,7 @@ function start() {
         renderer.clear(true, false, false);
         if (uniforms.uRain.value > 0.001) renderer.render(weatherLayer, camera);
         post.render(sceneTarget, overlayTarget, camera, { smooth: animate, focus: QUALITY[level].focus });
+        if (!stillTaken || performance.now() - stillTaken > STILL_EVERY) takeStill();
     }
 
     // ---- a lost graphics context
@@ -490,14 +491,17 @@ function start() {
         if (!reduceMotion.matches) startLoop();
     }
 
-    // Keep a small copy of the last frame and the light on the page. The
+    // Keep a small copy of the latest frame and the light on the page. The
     // next page load shows them (default.html) until the beach draws again,
-    // so a reload doesn't flash the plain gradient and a daylit page.
+    // so a reload doesn't flash the plain gradient and a daylit page. The
+    // copy is taken every few seconds just after a frame is drawn, the one
+    // moment every browser can read the canvas back (Safari can't while the
+    // page is going away), and stored when the page is hidden.
     const STILL_WIDTH = 128;
-    function keepStill() {
-        if (!started || contextLost) return;
-        draw(false, 0);                  // the canvas is blank once shown, so draw it again to copy it
-        const still = document.createElement('canvas');
+    const STILL_EVERY = 5000;
+    const still = document.createElement('canvas');
+    let stillTaken = 0;
+    function takeStill() {
         still.width = STILL_WIDTH;
         still.height = Math.round(STILL_WIDTH * canvas.height / canvas.width);
         const context = still.getContext('2d');
@@ -506,6 +510,10 @@ function start() {
         context.imageSmoothingQuality = 'high';
         context.filter = 'blur(1px)';
         context.drawImage(canvas, -3, -3, still.width + 6, still.height + 6);
+        stillTaken = performance.now();
+    }
+    function keepStill() {
+        if (!stillTaken) return;
         try {
             localStorage.setItem('beach-still', JSON.stringify({
                 at: Date.now(),
