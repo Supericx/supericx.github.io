@@ -11,8 +11,8 @@
  * under gravity. The scene depth hides it when it hits the water again.
  */
 import * as THREE from 'three';
-import { COMMON, SURF } from './glsl.js?v={{ site.time | date: '%s' }}';
-import { TO_SCENE } from './util.js?v={{ site.time | date: '%s' }}';
+import { COMMON, SURF } from './glsl.js?v={{ site.time | date: "%s" }}';
+import { TO_SCENE } from './util.js?v={{ site.time | date: "%s" }}';
 
 const COUNT = 24000;
 const WIDTH = 56;                        // metres of beach, centred ahead
@@ -152,16 +152,16 @@ void main() {
 `;
 
 export function createSpray(uniforms) {
-    var seeds = new Float32Array(COUNT * 4);
-    for (var i = 0; i < seeds.length; i++) seeds[i] = Math.random();
-    var geometry = new THREE.BufferGeometry();
+    const seeds = new Float32Array(COUNT * 4);
+    for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
+    const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3));
     geometry.setAttribute('seed', new THREE.BufferAttribute(seeds, 4));
 
-    var material = new THREE.ShaderMaterial({
+    const material = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
-        uniforms: uniforms,
+        uniforms,
         transparent: true,
         depthTest: true,
         depthWrite: false,
@@ -172,7 +172,7 @@ export function createSpray(uniforms) {
         blendSrcAlpha: THREE.ZeroFactor,
         blendDstAlpha: THREE.OneFactor
     });
-    var points = new THREE.Points(geometry, material);
+    const points = new THREE.Points(geometry, material);
     points.frustumCulled = false;
     return points;
 }

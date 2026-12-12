@@ -21,7 +21,7 @@
  *    sRGB output, then a cool and warm grade, a vignette and film grain.
  */
 import * as THREE from 'three';
-import { passMaterial, fullScreenPass, hdrTarget } from './util.js?v={{ site.time | date: '%s' }}';
+import { passMaterial, fullScreenPass, hdrTarget } from './util.js?v={{ site.time | date: "%s" }}';
 
 const LEVELS = 5;                        // bloom: half, quarter, ... size
 
@@ -231,41 +231,41 @@ void main() {
 
 export function createPost(renderer, sharedUniforms) {
     // Depth, for the passes that need distance.
-    var depth = { uDepth: { value: null }, uNear: { value: 0.1 }, uFar: { value: 1000 } };
+    const depth = { uDepth: { value: null }, uNear: { value: 0.1 }, uFar: { value: 1000 } };
 
-    var smooth = fullScreenPass(renderer, passMaterial(SMOOTH, Object.assign({
+    const smooth = fullScreenPass(renderer, passMaterial(SMOOTH, Object.assign({
         uCurrent: { value: null }, uHistory: { value: null }, uTexel: { value: new THREE.Vector2() }, uHistoryWeight: { value: 0 }
     }, depth)));
-    var focus = fullScreenPass(renderer, passMaterial(FOCUS, Object.assign({
+    const focus = fullScreenPass(renderer, passMaterial(FOCUS, Object.assign({
         uImage: { value: null }, uOverlay: { value: null }, uTexel: { value: new THREE.Vector2() }, uRadius: { value: 0 }
     }, depth)));
-    var bright = fullScreenPass(renderer, passMaterial(BRIGHT, {
+    const bright = fullScreenPass(renderer, passMaterial(BRIGHT, {
         uImage: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 1.8 }
     }));
-    var down = fullScreenPass(renderer, passMaterial(DOWN, {
+    const down = fullScreenPass(renderer, passMaterial(DOWN, {
         uImage: { value: null }, uTexel: { value: new THREE.Vector2() }
     }));
-    var up = fullScreenPass(renderer, passMaterial(UP, {
+    const up = fullScreenPass(renderer, passMaterial(UP, {
         uSmaller: { value: null }, uLevel: { value: null }, uTexel: { value: new THREE.Vector2() }, uLevelTexel: { value: new THREE.Vector2() }
     }));
-    var finish = fullScreenPass(renderer, passMaterial(FINISH, {
+    const finish = fullScreenPass(renderer, passMaterial(FINISH, {
         uImage: { value: null }, uBloom: { value: null }, uStreak: { value: null },
         uRes: sharedUniforms.uRes, uTime: sharedUniforms.uTime,
         uBloomStrength: { value: 0.06 }, uStreakStrength: { value: 0.01 }, uSharpen: { value: 0.35 },
         toneMappingExposure: { value: 0.5 }
     }));
 
-    var width = 0;
-    var height = 0;
-    var history = [];                    // two targets, swapped each frame
-    var historyIndex = 0;
-    var historyValid = false;
-    var focused = null;
-    var levels = [];                     // bloom: [down, up] per level
+    let width = 0;
+    let height = 0;
+    let history = [];                    // two targets, swapped each frame
+    let historyIndex = 0;
+    let historyValid = false;
+    let focused = null;
+    let levels = [];                     // bloom: [down, up] per level
 
     function free() {
-        history.concat(focused ? [focused] : []).forEach(function (t) { t.dispose(); });
-        levels.forEach(function (pair) { pair.forEach(function (t) { t.dispose(); }); });
+        history.concat(focused ? [focused] : []).forEach((t) => { t.dispose(); });
+        levels.forEach((pair) => { pair.forEach((t) => { t.dispose(); }); });
         history = [];
         levels = [];
     }
@@ -277,9 +277,9 @@ export function createPost(renderer, sharedUniforms) {
         height = h;
         history = [hdrTarget(w, h), hdrTarget(w, h)];
         focused = hdrTarget(w, h);
-        var lw = w;
-        var lh = h;
-        for (var i = 0; i < LEVELS; i++) {
+        let lw = w;
+        let lh = h;
+        for (let i = 0; i < LEVELS; i++) {
             lw = Math.max(1, Math.floor(lw / 2));
             lh = Math.max(1, Math.floor(lh / 2));
             levels.push([hdrTarget(lw, lh), hdrTarget(lw, lh)]);
@@ -293,8 +293,8 @@ export function createPost(renderer, sharedUniforms) {
 
     return {
         // The passes' scenes, for compiling their shaders ahead of time.
-        scenes: [smooth, focus, bright, down, up, finish].map(function (pass) { return pass.scene; }),
-        resize: resize,
+        scenes: [smooth, focus, bright, down, up, finish].map((pass) => { return pass.scene; }),
+        resize,
         // Forget the last frame (after a jump: resize, a gap, a still).
         reset: function () {
             historyValid = false;
@@ -302,14 +302,14 @@ export function createPost(renderer, sharedUniforms) {
         // sceneTarget: HDR light with a depth texture; overlay: the rain;
         // camera: for its depth range.
         render: function (sceneTarget, overlay, camera, options) {
-            var u;
+            let u;
             depth.uDepth.value = sceneTarget.depthTexture;
             depth.uNear.value = camera.near;
             depth.uFar.value = camera.far;
 
             // 1. Anti-aliasing over time.
-            var out = history[historyIndex];
-            var previous = history[1 - historyIndex];
+            const out = history[historyIndex];
+            const previous = history[1 - historyIndex];
             u = smooth.material.uniforms;
             u.uCurrent.value = sceneTarget.texture;
             u.uHistory.value = previous.texture;
@@ -333,14 +333,14 @@ export function createPost(renderer, sharedUniforms) {
             u.uImage.value = focused.texture;
             u.uTexel.value.set(1 / width, 1 / height);
             bright.render(levels[0][0]);
-            for (var i = 1; i < LEVELS; i++) {
+            for (let i = 1; i < LEVELS; i++) {
                 u = down.material.uniforms;
                 u.uImage.value = levels[i - 1][0].texture;
                 u.uTexel.value.copy(texel(levels[i - 1][0]));
                 down.render(levels[i][0]);
             }
-            var smaller = levels[LEVELS - 1][0];
-            for (var j = LEVELS - 2; j >= 0; j--) {
+            let smaller = levels[LEVELS - 1][0];
+            for (let j = LEVELS - 2; j >= 0; j--) {
                 u = up.material.uniforms;
                 u.uSmaller.value = smaller.texture;
                 u.uLevel.value = levels[j][0].texture;

@@ -1,6 +1,7 @@
 {%- comment -%}
 Notes as a journal: the date on the left,
-the thought on the right. A long note shows its first paragraph and a link.
+the thought on the right; the date opens the note. A long note shows its
+first paragraph and "more".
 Parameters: notes (the notes to show, newest first), limit (optional).
 {%- endcomment -%}
 {%- assign limit = include.limit | default: 1000 -%}
@@ -8,7 +9,7 @@ Parameters: notes (the notes to show, newest first), limit (optional).
     {%- for note in include.notes limit: limit %}
     {%- assign words = note.content | strip_html | number_of_words %}
     <li class="journal__entry">
-        <time class="journal__date" datetime="{{ note.date | date_to_xmlschema }}">{{ note.date | date: '%b %-d, %Y' }}</time>
+        <a class="journal__date" href="{{ note.url }}"><time datetime="{{ note.date | date_to_xmlschema }}">{{ note.date | date: '%b %-d, %Y' }}</time></a>
         <div class="journal__text">
             {%- if words > 90 %}
             {{ note.excerpt }}
@@ -16,8 +17,9 @@ Parameters: notes (the notes to show, newest first), limit (optional).
             {{ note.content }}
             {%- endif %}
         </div>
-        <a class="journal__link" href="{{ note.url }}" aria-label="Open note from {{ note.date | date: '%B %-d, %Y' }}">{% if words > 90 %}more{% else %}open{% endif %} →</a>
-        {% include share.html item=note compact=true %}
+        {%- if words > 90 %}
+        <a class="journal__more" href="{{ note.url }}" aria-label="More of the note from {{ note.date | date: '%B %-d, %Y' }}">more →</a>
+        {%- endif %}
     </li>
     {%- endfor %}
 </ul>

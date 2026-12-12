@@ -33,213 +33,59 @@
  *   reduced motion. Without WebGL 2 the CSS gradient on <html> stays visible.
  */
 import * as THREE from 'three';
-import { createScenePass } from './scene.js?v={{ site.time | date: '%s' }}';
-import { createFoam } from './foam.js?v={{ site.time | date: '%s' }}';
-import { createSpray } from './spray.js?v={{ site.time | date: '%s' }}';
-import { createGulls } from './gulls.js?v={{ site.time | date: '%s' }}';
-import { createPost } from './post.js?v={{ site.time | date: '%s' }}';
-import { createRain } from './rain.js?v={{ site.time | date: '%s' }}';
-import { hdrTarget, toScene } from './util.js?v={{ site.time | date: '%s' }}';
+import { createScenePass } from './scene.js?v={{ site.time | date: "%s" }}';
+import { createFoam } from './foam.js?v={{ site.time | date: "%s" }}';
+import { createSpray } from './spray.js?v={{ site.time | date: "%s" }}';
+import { createGulls } from './gulls.js?v={{ site.time | date: "%s" }}';
+import { createPost } from './post.js?v={{ site.time | date: "%s" }}';
+import { createRain } from './rain.js?v={{ site.time | date: "%s" }}';
+import { hdrTarget, toScene, lerp, lerp3, luma, smoothstep, halton, clock } from './util.js?v={{ site.time | date: "%s" }}';
+import {
+    SCENES,
+    WEATHERS,
+    CHOICES,
+    WEATHER_CHOICES,
+    BLEND_MS,
+    blend,
+    sceneForHour,
+    weatherOfTheDay,
+    weathered,
+    sunDirection,
+    paperLight,
+    mutedInk,
+    paperShadowX,
+    sunSide
+} from './light.js?v={{ site.time | date: "%s" }}';
 
-// ---------------------------------------------------------------- light
-
-// Lighting presets. Colours are linear RGB; sun elevation and azimuth are in
-// degrees (azimuth 0 is straight out to sea).
-const SCENES = {
-    night:  { el: 12, az: -22, sun: [0.11, 0.13, 0.18], zenith: [0.004, 0.008, 0.022], horizon: [0.033, 0.057, 0.105], stars: 1 },
-    dawn:   { el: -3, az: -25, sun: [0.45, 0.25, 0.28], zenith: [0.03, 0.05, 0.16], horizon: [0.55, 0.32, 0.32], stars: 0.2 },
-    day:    { el: 50, az: -35, sun: [1.6, 1.5, 1.35], zenith: [0.05, 0.2, 0.62], horizon: [0.45, 0.62, 0.85], stars: 0 },
-    golden: { el: 6, az: 22, sun: [2.2, 1.2, 0.5], zenith: [0.05, 0.14, 0.42], horizon: [0.95, 0.55, 0.25], stars: 0 },
-    dusk:   { el: -4, az: 10, sun: [0.5, 0.22, 0.2], zenith: [0.025, 0.035, 0.12], horizon: [0.6, 0.25, 0.2], stars: 0.25 }
-};
-
-// Local hour -> scene, blended linearly between neighbouring keyframes.
-const TIMELINE = [
-    [0, 'night'], [5, 'night'], [6, 'dawn'], [7.5, 'golden'], [10, 'day'],
-    [16, 'day'], [18, 'golden'], [19.3, 'dusk'], [20.5, 'night'], [24, 'night']
-];
-
-// Weather: cloud cover, rain, fog and wind, each 0..1, and how far the sky
-// closes over (overcast), which dims and greys the light.
-const WEATHERS = {
-    clear:  { cloud: 0.5, rain: 0, fog: 0, wind: 0.3, overcast: 0 },
-    cloudy: { cloud: 0.85, rain: 0, fog: 0.1, wind: 0.5, overcast: 0.65 },
-    rain:   { cloud: 1, rain: 1, fog: 0.3, wind: 0.8, overcast: 1 },
-    fog:    { cloud: 0.5, rain: 0, fog: 1, wind: 0.1, overcast: 0.5 }
-};
-
-const CHOICES = ['auto', 'dawn', 'day', 'golden', 'dusk', 'night'];
-const WEATHER_CHOICES = ['auto', 'clear', 'cloudy', 'rain', 'fog'];
-const BLEND_MS = 2500;                   // a new choice fades in like the light changing
-
-function lerp(a, b, k) { return a + (b - a) * k; }
-function lerp3(a, b, k) { return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; }
-function luma(c) { return 0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2]; }
-function smoothstep(a, b, x) {
-    var k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-    return k * k * (3 - 2 * k);
-}
-
-function blend(a, b, k) {
-    return {
-        el: lerp(a.el, b.el, k),
-        az: lerp(a.az, b.az, k),
-        sun: lerp3(a.sun, b.sun, k),
-        zenith: lerp3(a.zenith, b.zenith, k),
-        horizon: lerp3(a.horizon, b.horizon, k),
-        stars: lerp(a.stars, b.stars, k)
-    };
-}
-
-function sceneForHour(hour) {
-    for (var i = 1; i < TIMELINE.length; i++) {
-        var start = TIMELINE[i - 1];
-        var end = TIMELINE[i];
-        if (hour <= end[0]) {
-            return blend(SCENES[start[1]], SCENES[end[1]], (hour - start[0]) / (end[0] - start[0]));
-        }
-    }
-    return SCENES.night;
-}
-
-// 'auto' gives each day its own weather, mostly fair.
-function weatherOfTheDay() {
-    var date = new Date();
-    var seed = date.getFullYear() * 372 + date.getMonth() * 31 + date.getDate();
-    var r = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
-    return r < 0.55 ? 'clear' : r < 0.78 ? 'cloudy' : r < 0.9 ? 'fog' : 'rain';
-}
-
-// The light under this weather: clouds dim the sun and turn the sky grey,
-// rain darkens it further, fog pales the horizon and hides the stars.
-function weathered(scene, weather) {
-    function grey(color) {
-        var l = luma(color);
-        return [l, l, l * 1.05];
-    }
-    function times(c, k) { return c.map(function (v) { return v * k; }); }
-    var dim = 1 - 0.75 * weather.overcast - 0.1 * weather.rain;
-    var darken = 1 - 0.3 * weather.rain;
-    var mid = grey(lerp3(scene.horizon, scene.zenith, 0.5));
-    var zenith = lerp3(scene.zenith, times(mid, 0.9), 0.75 * weather.overcast);
-    var horizon = lerp3(scene.horizon, times(mid, 1.1), 0.6 * weather.overcast);
-    horizon = lerp3(horizon, times(grey(horizon), 1.1), 0.4 * weather.fog);
-    return {
-        el: scene.el,
-        az: scene.az,
-        sun: times(scene.sun, dim),
-        zenith: times(zenith, darken),
-        horizon: times(horizon, darken),
-        stars: scene.stars * Math.max(0, 1 - 0.9 * weather.overcast - 0.8 * weather.fog)
-    };
-}
-
-function sunDirection(scene) {
-    var el = scene.el * Math.PI / 180;
-    var az = scene.az * Math.PI / 180;
-    return [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
-}
-
-// The light falling on the paper: warm at golden hour, cool and dim at
-// night. The stylesheet multiplies the paper by this colour.
-function paperLight(scene) {
-    var sunUp = Math.max(0, Math.sin(scene.el * Math.PI / 180));
-    var light = [0, 1, 2].map(function (i) {
-        return scene.sun[i] * sunUp + scene.horizon[i] * 0.6 + scene.zenith[i] * 0.4;
-    });
-    var peak = Math.max(light[0], light[1], light[2]);
-    var brightness = 0.88 + 0.12 * Math.min(1, luma(light));
-    var rgb = light.map(function (channel) {
-        return Math.round(255 * brightness * lerp(1, channel / peak, 0.1));
-    });
-    return 'rgb(' + rgb.join(' ') + ')';
-}
-
-// Grey ink for dates and summaries, darkened as the paper's light dims so
-// it keeps at least 4.5:1 contrast (aiming at 5:1, allowing for the grain).
-function mutedInk(scene) {
-    var paper = [246, 241, 231];
-    var light = paperLight(scene).match(/[\d.]+/g).map(Number);
-    function luminance(rgb) {
-        var c = rgb.map(function (v) {
-            v /= 255;
-            return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-        });
-        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    }
-    var lit = luminance(paper.map(function (v, i) { return v * light[i] / 255 * 0.9; }));
-    var grey = [111, 106, 98];
-    var ink = [43, 38, 33];
-    for (var k = 0; k <= 1; k += 0.05) {
-        var rgb = grey.map(function (v, i) { return Math.round(lerp(v, ink[i], k)); });
-        if ((lit + 0.05) / (luminance(rgb) + 0.05) >= 5) return 'rgb(' + rgb.join(' ') + ')';
-    }
-    return 'rgb(' + ink.join(' ') + ')';
-}
-
-// Horizontal shadow offset for the paper: away from the sun or moon, and
-// longer when it is low.
-function paperShadowX(scene) {
-    var az = scene.az * Math.PI / 180;
-    var el = Math.max(scene.el, 5) * Math.PI / 180;
-    return Math.round(-Math.sin(az) * Math.cos(el) / Math.sin(el + 0.35) * 10);
-}
-
-// Which side of the view the sun or moon is on: -1 left to 1 right. The
-// header's glass catches the light on that side.
-function sunSide(scene) {
-    return Math.max(-1, Math.min(1, Math.sin(scene.az * Math.PI / 180) * 2.5));
-}
-
-// True after the first page of a visit, so later pages show the scene at
-// once instead of fading it in again. Storage may be unavailable.
 function visitedBefore() {
     try {
-        var seen = sessionStorage.getItem('beach-seen') === '1';
+        const seen = sessionStorage.getItem('beach-seen') === '1';
         sessionStorage.setItem('beach-seen', '1');
         return seen;
-    } catch (error) {
+    } catch {
         return false;
     }
 }
 
 function remembered(key, choices, param) {
-    var requested = new URLSearchParams(window.location.search).get(param);
+    const requested = new URLSearchParams(window.location.search).get(param);
     if (choices.indexOf(requested) > 0) return requested;
     try {
-        var saved = localStorage.getItem(key);
+        const saved = localStorage.getItem(key);
         if (choices.indexOf(saved) >= 0) return saved;
-    } catch (error) { /* storage unavailable */ }
+    } catch { /* storage unavailable */ }
     return 'auto';
-}
-
-// The Halton low-discrepancy sequence: well-spread sub-pixel offsets.
-function halton(index, base) {
-    var result = 0;
-    var f = 1;
-    while (index > 0) {
-        f /= base;
-        result += f * (index % base);
-        index = Math.floor(index / base);
-    }
-    return result;
-}
-
-// Scene time follows the wall clock, so moving between pages doesn't restart
-// the waves. It wraps hourly to stay precise as a 32-bit float.
-function clock() {
-    return (Date.now() / 1000) % 3600;
 }
 
 // ---------------------------------------------------------------- start
 
 function start() {
-    var canvas = document.querySelector('.scene');
+    const canvas = document.querySelector('.scene');
     if (!canvas) return;
 
-    var renderer;
+    let renderer;
     try {
-        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, alpha: false, depth: false, stencil: false });
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false });
     } catch (error) {
         console.warn('Beach background disabled:', error.message);
         return;
@@ -248,10 +94,10 @@ function start() {
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     renderer.autoClear = false;
 
-    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     // Uniforms shared by every pass that needs them.
-    var uniforms = {
+    const uniforms = {
         uRes: { value: new THREE.Vector2(1, 1) },
         uTime: { value: clock() },
         uSunDir: { value: new THREE.Vector3() },
@@ -277,55 +123,55 @@ function start() {
         uSpraySteps: { value: 6 },
         uDetail: { value: 1 }
     };
-    var gullsAbout = 1;
+    let gullsAbout = 1;
 
     // The camera: on the sand at eye height, looking out to sea (-z in the
     // three.js scene), its vertical field of view matching a focal length of
     // 1.5 screen heights. main.js turns it with the pointer and the scroll.
-    var PITCH = 0.03;                    // as in glsl.js: slightly down
-    var FOCAL = 1.5;                     // focal length, in screen heights
-    var camera = new THREE.PerspectiveCamera(2 * Math.atan(0.5 / 1.5) * 180 / Math.PI, 1, 0.1, 70000);
+    const PITCH = 0.03;                    // as in glsl.js: slightly down
+    const FOCAL = 1.5;                     // focal length, in screen heights
+    const camera = new THREE.PerspectiveCamera(2 * Math.atan(0.5 / 1.5) * 180 / Math.PI, 1, 0.1, 70000);
     camera.position.set(0, 1.7, 0);
     camera.rotation.order = 'YXZ';
 
-    var foam = createFoam(renderer, uniforms);
-    var post = createPost(renderer, uniforms);
-    var world = new THREE.Scene();
-    var sceneQuad = new THREE.Mesh(
+    const foam = createFoam(renderer, uniforms);
+    const post = createPost(renderer, uniforms);
+    const world = new THREE.Scene();
+    const sceneQuad = new THREE.Mesh(
         new THREE.BufferGeometry().setAttribute('position',
             new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)),
         createScenePass(uniforms));
     sceneQuad.frustumCulled = false;
     sceneQuad.renderOrder = -1;          // first: it lays down the depth
-    var gulls = createGulls();
-    var spray = createSpray(uniforms);
-    var rain = createRain(uniforms);
+    const gulls = createGulls();
+    const spray = createSpray(uniforms);
+    const rain = createRain(uniforms);
     world.add(sceneQuad, gulls.object, spray);
     // Rain has its own layer (see rain.js), sharing the scene's depth.
-    var weatherLayer = new THREE.Scene();
+    const weatherLayer = new THREE.Scene();
     weatherLayer.add(rain);
-    var overlayTarget = null;
+    let overlayTarget = null;
 
     // Light for the gulls: the sun (or moon), and the sky above with the
     // bright sea and sand below. three.js's lights divide by pi, so the
     // intensities give back the shader's own light levels.
-    var sun = new THREE.DirectionalLight(0xffffff, Math.PI);
-    var skyLight = new THREE.HemisphereLight(0xffffff, 0xffffff, Math.PI);
+    const sun = new THREE.DirectionalLight(0xffffff, Math.PI);
+    const skyLight = new THREE.HemisphereLight(0xffffff, 0xffffff, Math.PI);
     world.add(sun, sun.target, skyLight);
     world.fog = new THREE.FogExp2(0xffffff, 0);
 
     // ---- light and weather
 
-    var choice = remembered('beach-scene', CHOICES, 'scene');
-    var weatherChoice = remembered('beach-weather', WEATHER_CHOICES, 'weather');
-    var shown = null;
-    var shownWeather = null;
-    var fading = null;                   // { from, start } while the light is changing
-    var weatherFading = null;
+    let choice = remembered('beach-scene', CHOICES, 'scene');
+    let weatherChoice = remembered('beach-weather', WEATHER_CHOICES, 'weather');
+    let shown = null;
+    let shownWeather = null;
+    let fading = null;                   // { from, start } while the light is changing
+    let weatherFading = null;
 
     function chosenScene() {
         if (SCENES[choice]) return SCENES[choice];
-        var now = new Date();
+        const now = new Date();
         return sceneForHour(now.getHours() + now.getMinutes() / 60);
     }
 
@@ -334,27 +180,27 @@ function start() {
     }
 
     function eased(fade) {
-        var k = Math.min(1, (performance.now() - fade.start) / BLEND_MS);
-        return { k: k, e: k * k * (3 - 2 * k) };
+        const k = Math.min(1, (performance.now() - fade.start) / BLEND_MS);
+        return { k, e: k * k * (3 - 2 * k) };
     }
 
     function currentScene() {
-        var target = chosenScene();
+        const target = chosenScene();
         if (!fading) return target;
-        var f = eased(fading);
-        var scene = blend(fading.from, target, f.e);
+        const f = eased(fading);
+        const scene = blend(fading.from, target, f.e);
         if (f.k >= 1) fading = null;
         return scene;
     }
 
     function currentWeather() {
-        var target = chosenWeather();
+        const target = chosenWeather();
         if (!weatherFading) return target;
-        var f = eased(weatherFading);
-        var from = weatherFading.from;
+        const f = eased(weatherFading);
+        const from = weatherFading.from;
         if (f.k >= 1) weatherFading = null;
-        var weather = {};
-        Object.keys(target).forEach(function (key) {
+        const weather = {};
+        Object.keys(target).forEach((key) => {
             weather[key] = lerp(from[key], target[key], f.e);
         });
         return weather;
@@ -363,14 +209,14 @@ function start() {
     function applyScene() {
         shown = currentScene();
         shownWeather = currentWeather();
-        var scene = weathered(shown, shownWeather);
-        var root = document.documentElement.style;
+        const scene = weathered(shown, shownWeather);
+        const root = document.documentElement.style;
         root.setProperty('--paper-light', paperLight(scene));
         root.setProperty('--color-muted', mutedInk(scene));
         root.setProperty('--paper-shadow-x', paperShadowX(scene) + 'px');
         root.setProperty('--sun-x', sunSide(scene).toFixed(2));
 
-        var sunDir = sunDirection(scene);
+        const sunDir = sunDirection(scene);
         uniforms.uSunDir.value.fromArray(sunDir);
         uniforms.uSunCol.value.fromArray(scene.sun);
         uniforms.uZenith.value.fromArray(scene.zenith);
@@ -382,14 +228,14 @@ function start() {
         uniforms.uWind.value = shownWeather.wind;
 
         // The same light the scene shader uses on foam, for the spray and gulls.
-        var ambient = lerp3(scene.horizon, scene.zenith, 0.4).map(function (c) { return c * 0.5; });
-        var onFoam = [0, 1, 2].map(function (i) {
+        const ambient = lerp3(scene.horizon, scene.zenith, 0.4).map((c) => { return c * 0.5; });
+        const onFoam = [0, 1, 2].map((i) => {
             return ambient[i] * 1.6 + scene.sun[i] * (0.25 + 0.5 * Math.max(sunDir[1], 0));
         });
-        var foamColor = lerp3([luma(onFoam), luma(onFoam), luma(onFoam)], onFoam, 0.35).map(function (c) { return c * 1.4; });
+        const foamColor = lerp3([luma(onFoam), luma(onFoam), luma(onFoam)], onFoam, 0.35).map((c) => { return c * 1.4; });
         uniforms.uLight.value.fromArray(foamColor).multiplyScalar(0.85);
         uniforms.uAmbient.value.fromArray(ambient);
-        var horizonGrey = luma(scene.horizon);
+        const horizonGrey = luma(scene.horizon);
         uniforms.uFogColor.value.fromArray(lerp3(scene.horizon, [horizonGrey, horizonGrey, horizonGrey], 0.5)).multiplyScalar(0.95);
         // Gulls are out by day, fewer in rain and fog.
         gullsAbout = smoothstep(0.2, 0.8, luma(shown.sun)) * (1 - 0.7 * shownWeather.rain) * (1 - 0.5 * shownWeather.fog);
@@ -399,13 +245,13 @@ function start() {
         sun.intensity = Math.PI * smoothstep(-0.03, 0.04, sunDir[1]);
         toScene(sunDir[0], sunDir[1], sunDir[2], sun.position).multiplyScalar(100);
         skyLight.color.setRGB(ambient[0] * 1.3, ambient[1] * 1.3, ambient[2] * 1.3);
-        var bounce = [0, 1, 2].map(function (i) { return ambient[i] * 0.7 + scene.sun[i] * 0.12 * Math.max(sunDir[1], 0); });
+        const bounce = [0, 1, 2].map((i) => { return ambient[i] * 0.7 + scene.sun[i] * 0.12 * Math.max(sunDir[1], 0); });
         skyLight.groundColor.setRGB(bounce[0], bounce[1], bounce[2]);
-        var fogColor = uniforms.uFogColor.value;
+        const fogColor = uniforms.uFogColor.value;
         world.fog.color.setRGB(fogColor.x, fogColor.y, fogColor.z);
         // three.js's fog falls off as exp(-(density * d)^2); this matches the
         // shader's exp(-k * d) at about 40 m, where the gulls fly.
-        var k = shownWeather.fog * 0.03 + shownWeather.rain * 0.006 + 0.0006;
+        const k = shownWeather.fog * 0.03 + shownWeather.rain * 0.006 + 0.0006;
         world.fog.density = Math.sqrt(k / 40);
     }
 
@@ -414,9 +260,9 @@ function start() {
         choice = name;
         try {
             localStorage.setItem('beach-scene', name);
-        } catch (error) { /* storage unavailable */ }
+        } catch { /* storage unavailable */ }
         // A ?scene= in the address would override the choice on reload.
-        var url = new URL(window.location.href);
+        const url = new URL(window.location.href);
         if (url.searchParams.has('scene')) {
             url.searchParams.delete('scene');
             history.replaceState(history.state, '', url);
@@ -432,8 +278,8 @@ function start() {
         weatherChoice = name;
         try {
             localStorage.setItem('beach-weather', name);
-        } catch (error) { /* storage unavailable */ }
-        var url = new URL(window.location.href);
+        } catch { /* storage unavailable */ }
+        const url = new URL(window.location.href);
         if (url.searchParams.has('weather')) {
             url.searchParams.delete('weather');
             history.replaceState(history.state, '', url);
@@ -447,10 +293,10 @@ function start() {
     window.Beach = {
         choices: CHOICES,
         scene: function () { return choice; },
-        setScene: setScene,
+        setScene,
         weathers: WEATHER_CHOICES,
         weather: function () { return weatherChoice; },
-        setWeather: setWeather,
+        setWeather,
         // How hard it is raining right now, 0..1, for the sound.
         rain: function () { return shownWeather ? shownWeather.rain : 0; }
     };
@@ -463,35 +309,37 @@ function start() {
     // device that can't keep up steps down a level (then lowers resolution)
     // and stays there for the rest of the visit. Nothing here needs a shader
     // recompiled, so a step down never stutters.
-    var QUALITY = {
+    const QUALITY = {
         high:   { resolution: 0.75, surfSteps: 24, spraySteps: 6, detail: 1, spray: 24000, rain: 12000, focus: true },
         medium: { resolution: 0.6,  surfSteps: 18, spraySteps: 4, detail: 1, spray: 12000, rain: 7000, focus: true },
         low:    { resolution: 0.5,  surfSteps: 12, spraySteps: 3, detail: 0, spray: 5000, rain: 3500, focus: false }
     };
-    var LEVELS = ['high', 'medium', 'low'];
+    const LEVELS = ['high', 'medium', 'low'];
 
     function firstGuess() {
         try {
-            var saved = sessionStorage.getItem('beach-quality');
+            const saved = sessionStorage.getItem('beach-quality');
             if (QUALITY[saved]) return saved;
-        } catch (error) { /* storage unavailable */ }
-        var touch = window.matchMedia('(pointer: coarse)').matches;
-        var cores = navigator.hardwareConcurrency || 4;
-        var memory = navigator.deviceMemory || 4;
+        } catch { /* storage unavailable */ }
+        const touch = window.matchMedia('(pointer: coarse)').matches;
+        const cores = navigator.hardwareConcurrency || 4;
+        const memory = navigator.deviceMemory || 4;
         if (touch) return cores <= 4 || memory <= 3 ? 'low' : 'medium';
         return cores <= 4 && memory <= 4 ? 'medium' : 'high';
     }
 
-    var level = firstGuess();
-    var MAX_SCALE = 1.25;
-    var MIN_SCALE = 0.35;
-    var MAX_WIDTH = 1600;
-    var resolution = QUALITY[level].resolution;   // a fraction of CSS pixels x device pixel ratio
-    var sceneTarget = null;
-    var look = { x: 0, y: 0, targetX: 0, targetY: 0 };
+    let level = firstGuess();
+    const MAX_SCALE = 1.25;
+    const MIN_SCALE = 0.35;
+    const MAX_WIDTH = 1600;
+    let resolution = QUALITY[level].resolution;   // a fraction of CSS pixels x device pixel ratio
+    let sceneTarget = null;
+    let started = false;                // set once the shaders are ready
+    let contextLost = false;
+    const look = { x: 0, y: 0, targetX: 0, targetY: 0 };
 
     function applyQuality() {
-        var q = QUALITY[level];
+        const q = QUALITY[level];
         foam.setQuality(level);
         uniforms.uSurfSteps.value = q.surfSteps;
         uniforms.uSpraySteps.value = q.spraySteps;
@@ -501,12 +349,12 @@ function start() {
         resolution = Math.min(resolution, q.resolution);
         try {
             sessionStorage.setItem('beach-quality', level);
-        } catch (error) { /* storage unavailable */ }
+        } catch { /* storage unavailable */ }
     }
 
     // Too slow: a level down if there is one, otherwise lower resolution.
     function stepDown() {
-        var next = LEVELS[LEVELS.indexOf(level) + 1];
+        const next = LEVELS[LEVELS.indexOf(level) + 1];
         if (next) {
             level = next;
             applyQuality();
@@ -519,10 +367,10 @@ function start() {
     }
 
     function resize() {
-        var dpr = window.devicePixelRatio || 1;
-        var scale = Math.min(resolution * dpr, MAX_SCALE, MAX_WIDTH / window.innerWidth);
-        var width = Math.max(1, Math.round(window.innerWidth * scale));
-        var height = Math.max(1, Math.round(window.innerHeight * scale));
+        const dpr = window.devicePixelRatio || 1;
+        const scale = Math.min(resolution * dpr, MAX_SCALE, MAX_WIDTH / window.innerWidth);
+        const width = Math.max(1, Math.round(window.innerWidth * scale));
+        const height = Math.max(1, Math.round(window.innerHeight * scale));
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         if (sceneTarget) sceneTarget.dispose();
@@ -536,36 +384,36 @@ function start() {
     }
 
     // Sub-pixel camera offsets for anti-aliasing: a Halton (2, 3) sequence.
-    var JITTER = [];
-    for (var h = 1; h <= 8; h++) {
+    const JITTER = [];
+    for (let h = 1; h <= 8; h++) {
         JITTER.push([halton(h, 2) - 0.5, halton(h, 3) - 0.5]);
     }
-    var frame = 0;
+    let frame = 0;
 
     // animate: whether this is a frame of the running animation (the foam
     // moves on by dt seconds, the camera is jittered and frames accumulate),
     // or a single still.
     function draw(animate, dt) {
         if (!started || contextLost) return;
-        var t = clock();
+        const t = clock();
         uniforms.uTime.value = t;
 
         // The camera: turned by the pointer and scroll, jittered while animating.
         // A portrait screen sees only a narrow slice of the sea, so it turns
         // towards the sun or moon until its reflection sits in the outer third.
-        var portrait = 1 - smoothstep(0.75, 1.0, camera.aspect);
-        var yaw = 0;
+        const portrait = 1 - smoothstep(0.75, 1.0, camera.aspect);
+        let yaw = 0;
         if (portrait > 0) {
-            var toSun = uniforms.uSunDir.value;
-            var azimuth = Math.atan2(toSun.x, toSun.z);
-            var outerThird = Math.atan(0.6 * camera.aspect * 0.5 / FOCAL);
+            const toSun = uniforms.uSunDir.value;
+            const azimuth = Math.atan2(toSun.x, toSun.z);
+            const outerThird = Math.atan(0.6 * camera.aspect * 0.5 / FOCAL);
             yaw = portrait * Math.sign(azimuth) * Math.max(Math.abs(azimuth) - outerThird, 0);
         }
         camera.rotation.set(-(PITCH + look.y), -(look.x + yaw), 0);
-        var width = uniforms.uRes.value.x;
-        var height = uniforms.uRes.value.y;
+        const width = uniforms.uRes.value.x;
+        const height = uniforms.uRes.value.y;
         if (animate) {
-            var j = JITTER[frame++ % JITTER.length];
+            const j = JITTER[frame++ % JITTER.length];
             camera.setViewOffset(width, height, j[0], j[1], width, height);
         } else {
             camera.clearViewOffset();
@@ -587,8 +435,6 @@ function start() {
         renderer.clear(true, false, false);
         if (uniforms.uRain.value > 0.001) renderer.render(weatherLayer, camera);
         post.render(sceneTarget, overlayTarget, camera, { smooth: animate, focus: QUALITY[level].focus });
-        // The glass samples this frame before WebGL discards its drawing buffer.
-        canvas.dispatchEvent(new Event('beach:frame'));
     }
 
     // ---- a lost graphics context
@@ -596,12 +442,11 @@ function start() {
     // Phones sometimes take the GPU back (say, after switching apps). Pause,
     // and when it is returned three.js rebuilds its resources on next use;
     // the camera's memory of past frames starts over.
-    var contextLost = false;
-    canvas.addEventListener('webglcontextlost', function (event) {
+    canvas.addEventListener('webglcontextlost', (event) => {
         event.preventDefault();          // tells the browser we'd like it back
         contextLost = true;
     });
-    canvas.addEventListener('webglcontextrestored', function () {
+    canvas.addEventListener('webglcontextrestored', () => {
         contextLost = false;
         resize();
         post.reset();
@@ -610,8 +455,7 @@ function start() {
 
     // ---- starting
 
-    var started = false;
-    var firstVisit = !visitedBefore();
+    const firstVisit = !visitedBefore();
 
     function begin() {
         if (started) return;
@@ -623,11 +467,11 @@ function start() {
         if (!reduceMotion.matches) startLoop();
     }
 
-    window.addEventListener('resize', function () {
+    window.addEventListener('resize', () => {
         resize();
         if (reduceMotion.matches) draw(false, 0);
     });
-    setInterval(function () {
+    setInterval(() => {
         applyScene();
         if (reduceMotion.matches) draw(false, 0);
     }, 60 * 1000);
@@ -636,43 +480,43 @@ function start() {
     // instead of jumping.
     if (!reduceMotion.matches) {
         try {
-            var saved = JSON.parse(sessionStorage.getItem('beach-look'));
+            const saved = JSON.parse(sessionStorage.getItem('beach-look'));
             if (saved) {
                 look.x = saved.x;
                 look.y = saved.y;
             }
-        } catch (error) { /* storage unavailable */ }
-        window.addEventListener('pagehide', function () {
+        } catch { /* storage unavailable */ }
+        window.addEventListener('pagehide', () => {
             try {
                 sessionStorage.setItem('beach-look', JSON.stringify({ x: look.x, y: look.y }));
-            } catch (error) { /* storage unavailable */ }
+            } catch { /* storage unavailable */ }
         });
 
         // Turn the camera slightly towards the pointer, as if looking through a window.
-        var LOOK_YAW = 0.03;
-        var LOOK_PITCH = 0.015;
-        window.addEventListener('pointermove', function (event) {
+        const LOOK_YAW = 0.03;
+        const LOOK_PITCH = 0.015;
+        window.addEventListener('pointermove', (event) => {
             look.targetX = (event.clientX / window.innerWidth - 0.5) * LOOK_YAW;
             look.targetY = (0.5 - event.clientY / window.innerHeight) * LOOK_PITCH;
         });
     }
 
     // Reading down a long page tilts the view slightly down towards the sand.
-    var SCROLL_PITCH = 0.035;
+    const SCROLL_PITCH = 0.035;
     function scrollPitch() {
         if (document.documentElement.classList.contains('zen')) return 0;
-        var scrollable = document.documentElement.scrollHeight - window.innerHeight;
+        const scrollable = document.documentElement.scrollHeight - window.innerHeight;
         return scrollable > 0 ? (window.scrollY / scrollable) * SCROLL_PITCH : 0;
     }
 
-    var FRAME_INTERVAL = 1000 / 30;
-    var SLOW_FRAME = 1000 / 20;
-    var lastFrame = 0;
-    var slowFrames = 0;
+    const FRAME_INTERVAL = 1000 / 30;
+    const SLOW_FRAME = 1000 / 20;
+    let lastFrame = 0;
+    let slowFrames = 0;
 
     // Reduced motion, turned on while the page is open, stops the animation
     // at once and leaves a still; turned off, it starts again.
-    var running = false;
+    let running = false;
     function startLoop() {
         if (running) return;
         running = true;
@@ -686,7 +530,7 @@ function start() {
         draw(false, 0);
     }
 
-    reduceMotion.addEventListener('change', function () {
+    reduceMotion.addEventListener('change', () => {
         if (!started) return;
         if (reduceMotion.matches) finishTransition();
         else startLoop();
@@ -702,7 +546,7 @@ function start() {
         }
         requestAnimationFrame(loop);
         if (contextLost) return;
-        var elapsed = now - lastFrame;
+        const elapsed = now - lastFrame;
         // Two 60 Hz frames may be reported as 33.3 rather than 33.333 ms.
         // Don't hold a moving crest for an extra frame over that difference.
         if (elapsed < FRAME_INTERVAL - 0.5) return;
@@ -718,7 +562,7 @@ function start() {
         } else {
             post.reset();                // after a gap the last frame is stale
         }
-        var dt = lastFrame ? Math.min(elapsed, 100) / 1000 : 0;
+        const dt = lastFrame ? Math.min(elapsed, 100) / 1000 : 0;
         lastFrame = now;
         if (fading || weatherFading) applyScene();
         look.x += (look.targetX - look.x) * 0.06;
@@ -736,8 +580,8 @@ function start() {
     // sea seamless from page to page.
     if (firstVisit && renderer.compileAsync) {
         canvas.classList.add('is-compiling');
-        var scenes = [world, weatherLayer, foam.scene].concat(post.scenes);
-        Promise.all(scenes.map(function (scene) { return renderer.compileAsync(scene, camera); }))
+        const scenes = [world, weatherLayer, foam.scene].concat(post.scenes);
+        Promise.all(scenes.map((scene) => { return renderer.compileAsync(scene, camera); }))
             .then(begin, begin);
         setTimeout(begin, 6000);         // never wait longer than this
     } else {

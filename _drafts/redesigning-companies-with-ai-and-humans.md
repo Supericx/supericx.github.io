@@ -1,3 +1,8 @@
+---
+layout: post
+title: "Redesigning Companies with AI and Humans"
+---
+
 # **The Bionic Enterprise: Redesigning Organizational Architecture for the Age of Artificial Agency**
 
 ## **Executive Summary**

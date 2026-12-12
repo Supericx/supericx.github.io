@@ -2,10 +2,7 @@
 layout: default
 ---
 <article>
-    <div class="paper-tools">
-        {%- include back-link.html url="/posts/" label="posts" %}
-        {% include share.html item=page %}
-    </div>
+    {%- include back-link.html url="/posts/" label="posts" %}
     <h1 class="page-title post__title">{{ page.title }}</h1>
     <time class="post__date" datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%B %-d, %Y' }}</time>
 
@@ -14,9 +11,8 @@ layout: default
     </div>
 
     <footer class="post-actions">
-        <a href="/posts/">All posts</a>
+        <a href="/posts/">← all posts</a>
         {% include share.html item=page %}
-        <a href="#top">Back to top ↑</a>
     </footer>
 
     {%- if page.previous or page.next %}

@@ -57,7 +57,7 @@ test('Back from the bookmark dismisses Share and returns to the article text', a
     await page.evaluate(() => scrollTo({ top: 820, behavior: 'instant' }));
     await page.locator('.bookmark a').click();
     await page.waitForFunction(() => scrollY === 0);
-    await page.locator('.paper-tools .share-button').click();
+    await page.locator('.post-actions .share-button').click();
     await page.locator('.share-dialog[open]').waitFor();
     await page.goBack();
     await page.waitForFunction(() => scrollY > 800);

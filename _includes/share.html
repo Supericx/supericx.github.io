@@ -2,13 +2,10 @@
 {%- if include.item.collection == 'notes' -%}
     {%- assign share_name = include.item.date | date: '%B %-d, %Y' | prepend: 'Note from ' -%}
 {%- endif -%}
-<button type="button" class="share-button{% if include.compact %} share-button--compact{% endif %}"
+<button type="button" class="share-button"
     aria-label="Share {{ share_name | escape }}" title="Share {{ share_name | escape }}"
     data-share-url="{{ include.item.url | absolute_url }}"
     data-share-text="{{ include.item.excerpt | strip_html | strip_newlines | truncate: 200 | escape }}"
     data-share-title="{% if include.item.collection == 'notes' %}A note by {{ site.name | escape }}{% else %}{{ share_name | escape }}{% endif %}">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 15V3m-4 4 4-4 4 4M7 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/>
-    </svg>
-    {% unless include.compact %}Share{% endunless %}
+    share
 </button>

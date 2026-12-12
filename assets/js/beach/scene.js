@@ -11,8 +11,8 @@
  * wave and the camera passes know how far away everything is.
  */
 import * as THREE from 'three';
-import { COMMON, SKY, SURF, SHADING } from './glsl.js?v={{ site.time | date: '%s' }}';
-import { VERTEX, TO_SCENE } from './util.js?v={{ site.time | date: '%s' }}';
+import { COMMON, SKY, SURF, SHADING } from './glsl.js?v={{ site.time | date: "%s" }}';
+import { VERTEX, TO_SCENE } from './util.js?v={{ site.time | date: "%s" }}';
 
 const HEADER = /* glsl */ `
 uniform vec2 uRes;
@@ -85,7 +85,7 @@ export function createScenePass(uniforms) {
     return new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: HEADER + COMMON + TO_SCENE + SKY + SURF + SHADING + MAIN,
-        uniforms: uniforms,
+        uniforms,
         // Always drawn, and it writes the depth everything else is tested against.
         depthTest: true,
         depthFunc: THREE.AlwaysDepth,

@@ -1,226 +1,120 @@
-// The two small controls share the live sky. Menus sit over the paper
-// instead, so they scatter more light to keep the text behind them quiet.
-$controls-font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
-$settle: cubic-bezier(.25, 1.4, .4, 1);
+// ===================
+// GLASS: the header, its menu, the scene panel and the zen dock
+// ===================
 
-@property --glint {
-    syntax: "<number>";
-    inherits: true;
-    initial-value: 0;
-}
+// Smoked frosted glass in front of the beach: it dims and softens the scene
+// behind it without boosting colour (that turns plastic). A 1px rim catches
+// the light on the side the sun or moon is on (--sun-x, set by main.js).
+// Text is set in the paper's typeface, in the paper's colour.
 .glass {
-    --surface: rgba(245, 248, 255, .58);
-    --wash: rgba(10, 20, 42, .09);
-    --selected: rgba(10, 20, 42, .13);
-    --glint: 0;
     position: relative;
     isolation: isolate;
-    color: #0c1018;
-    background: var(--surface);
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    backdrop-filter: blur(12px) saturate(150%);
-    box-shadow: 0 7px 21px -5px rgba(10, 17, 32, .24), 0 1px 4px rgba(15, 23, 40, .12);
-    font: 500 1rem/1.25 $controls-font;
-    letter-spacing: -.015em;
+    color: var(--color-paper);
+    background: tint(smoke, 0.34);
+    -webkit-backdrop-filter: blur(14px) brightness(0.82);
+    backdrop-filter: blur(14px) brightness(0.82);
+    border-radius: $radius-glass;
+    box-shadow: 0 10px 28px -12px tint(shadow, 0.45);
+    text-shadow: 0 1px 2px tint(smoke, 0.3);
 }
-.glass.is-dark, .zen-dock {
-    --surface: rgba(28, 34, 47, .56);
-    --wash: rgba(255, 255, 255, .12);
-    --selected: rgba(255, 255, 255, .2);
-    color: #fff;
-    text-shadow: 0 .5px 1.5px rgba(0, 8, 20, .26);
-}
-.glass::before, .glass::after, .glass__lens {
-    position: absolute;
-    pointer-events: none;
-    inset: 0;
-    border-radius: inherit;
-    z-index: -1;
-}
-.glass::before, .glass::after {
-    content: "";
-}
-// A narrow reflection at grazing angles, with a weaker return opposite it.
 .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
     padding: 1px;
-    background:
-        radial-gradient(95px 46px at var(--light-x, 50%) var(--light-y, 50%), rgba(255,255,255, var(--glint)), transparent),
-        linear-gradient(calc(180deg + var(--sun-x, -.5) * 36deg),
-            #fff 2%, #ffffff33 18%, #ffffff08 35%, #ffffff42 53%, #ffffff08 71%, #ffffffd9 98%);
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(calc(90deg + var(--sun-x, 0) * 90deg),
+        rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.4));
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.glass::after {
-    background: radial-gradient(110px 70px at var(--light-x, 50%) var(--light-y, 50%),
-        rgba(255, 255, 255, var(--glint)), transparent);
-    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .2),
-        inset 0 -1px 1px rgba(255,255,255,.1),
-        inset 0 -4px 9px -3px rgba(37, 42, 58, .23),
-        inset calc(var(--sun-x, -.5) * -3px) 3px 4px -3px rgba(255,255,255,.54);
+.glass button {
+    min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: $radius-control;
+    color: inherit;
+    background: none;
+    font: inherit;
+    cursor: pointer;
 }
-.glass__lens {
-    overflow: hidden;
-    z-index: -2;
-    // WebKit otherwise offsets the SVG filter region by the page position.
-    contain: paint;
-    transform: translateZ(0);
-}
-.glass:not(.has-lens) .glass__lens { visibility: hidden; }
-.glass__lens canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-.glass__lens::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: rgba(248, 250, 255, var(--tint));
-}
-.is-dark .glass__lens::after {
-    background: linear-gradient(rgba(192,208,233,.16), rgba(178,195,215,.09)), rgba(6,11,20,var(--tint));
-}
-.glass.has-lens {
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+.glass button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.16); }
+.glass :focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+    .glass button:hover { background: rgba(255, 255, 255, 0.1); }
 }
 
+// ---- header
+
 .header {
-    --size: 3.625rem;
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
+    align-items: stretch;
+    gap: $space-sm;
     margin-bottom: 20px;
-}
-.header__bar, .scene-button {
-    border-radius: 999px;
-    box-sizing: border-box;
-    transition: --glint .26s, transform .38s $settle, box-shadow .25s;
 }
 .header__bar {
     display: flex;
     flex: 1;
-    justify-content: space-between;
+    flex-wrap: wrap;
     align-items: center;
-    min-height: var(--size);
-    padding: 6px 7px 6px 1.5rem;
+    justify-content: space-between;
+    column-gap: $space-md;
+    padding: 4px 6px 4px 1.25rem;
 }
 .header__title {
-    font: 650 1.375rem/1.2 $controls-font;
-    letter-spacing: -.025em;
-    word-spacing: .045em;
     margin: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: 0;
 }
-.header a, .menu-button, .scene-button {
+.header a {
     display: inline-flex;
-    justify-content: center;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     min-height: 44px;
     color: inherit;
     text-decoration: none;
-    white-space: nowrap;
-    -webkit-tap-highlight-color: transparent;
 }
-.header a, .menu-button {
-    border-radius: 999px;
-    transition: transform .32s $settle, background-color .18s, color .18s;
+.header a:hover, .site-links a[aria-current] {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
 }
-.menu-button, .scene-panel button, .zen-dock button {
-    border: 0;
-    color: inherit;
-    font: inherit;
-    letter-spacing: inherit;
-    text-shadow: inherit;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-}
+.site-links:not([popover]) { display: flex; }
+.site-links:not([popover]) a { padding: 0 0.7rem; }
+.site-links svg { opacity: 0.7; }
+.menu-button { display: inline-flex; align-items: center; gap: 4px; }
+.menu-button svg { transition: rotate 0.2s; }
+.menu-button:has(+ :popover-open) svg { rotate: 180deg; }
+
+// The sun button: square, the bar's height.
 .header .scene-button {
     flex: none;
-    width: var(--size);
-    height: var(--size);
+    width: 52px;
     padding: 0;
-    border: 0;
-    cursor: pointer;
 }
+.scene-button svg { width: 24px; height: 24px; }
+// Keep its place in the bar until the script reveals it.
 @media (scripting: enabled) {
     .header .scene-button[hidden] { display: inline-flex !important; visibility: hidden; }
 }
-.menu-button {
-    padding: 0 .875rem;
-    background: transparent;
-}
-.menu-button svg { transition: transform .32s $settle; }
-.menu-button:has(+ :popover-open) svg { transform: rotate(180deg); }
-.menu-button:has(+ :popover-open), .menu-button:active { background: var(--wash); }
 
-.site-links:not([popover]) {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: .96875rem;
-}
-.site-links a { padding: 0 clamp(.75rem, 1.9vw, 1.15rem); }
-.site-links a svg { opacity: .75; }
-.site-links a[aria-current] { font-weight: 650; }
-.site-links:not(.is-ready) a[aria-current] { background: var(--selected); }
-.site-links:not([popover])::before {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    inset: 0 auto 0 0;
-    width: var(--width, 0px);
-    translate: var(--x, 0px);
-    scale: var(--scale, .88);
-    opacity: var(--visible, 0);
-    border-radius: 999px;
-    background: var(--selected);
-}
-.site-links.is-ready::before { transition: scale .26s $settle, opacity .14s; }
-.site-links.is-sliding::before {
-    transition: translate .38s $settle, width .32s ease-out, scale .26s $settle, opacity .14s;
-}
-.site-links:active::before { scale: 1.04 1.06; }
-@media (hover: hover) {
-    .header__bar:hover, .scene-button:hover { --glint: .16; }
-    .scene-button:hover { transform: scale(1.045); }
-    .header__title a:hover { transform: scale(1.025); }
-    .menu-button:hover, .site-links:not(.is-ready) a:hover { background: var(--wash); }
-}
-.header__bar:active, .scene-button:active { --glint: .34; transition: --glint .06s, transform .12s; }
-.is-dark:active { --glint: .2; }
-.header a:active, .header button:active { transform: scale(.94); transition-duration: .1s; }
-.header__bar:has(a:active, button:active) { transform: scale(1.009, 1.035); transition-duration: .14s; }
-.header :focus-visible, .glass button:focus-visible {
-    outline-offset: -3px;
-    border-radius: 999px;
-}
-.header__title a:focus-visible { outline-offset: 3px; }
-
-@media (max-width: 599px) {
-    .header { --size: 3.25rem; gap: 8px; margin-bottom: 16px; }
-    .header__bar { flex-wrap: wrap; padding: 4px 4px 4px 1.25rem; }
-    .header__title { font-size: 1.2rem; }
-    // When popovers or JavaScript are unavailable keep every link visible.
-    .header__bar:has(.menu-button[hidden]) {
-        border-radius: 26px;
-        padding-inline: 1rem;
-    }
-    .header__bar:has(.menu-button[hidden]) nav { width: 100%; }
+@include below($bp-mobile) {
+    .header { margin-bottom: $space-md; }
+    .header__bar { padding-left: 1rem; }
+    // Without popovers or scripting every link stays in the bar.
     .site-links:not([popover]) { flex-wrap: wrap; }
-    .site-links:not([popover]) a { padding: 0 3px; font-size: .875rem; }
+    .site-links:not([popover]) a { padding: 0 0.4rem; }
 }
 
-// The popover originates at the actual control, including when the menu
-// must shift sideways or upwards to fit the viewport.
-.scene-panel, .site-links[popover] {
-    // Underlying print must stay quiet even when WebKit omits backdrop
-    // blur. Concentrate the tint under the labels, leaving the rim clear.
-    --surface: linear-gradient(rgba(249,249,250,.65), rgba(249,249,250,.98) 12px,
-        rgba(249,249,250,.98) calc(100% - 7px), rgba(249,249,250,.77));
+// ---- menus that open from the header
+
+// Placed under their button by controls.js. Over the paper they need
+// denser smoke so the print behind stays quiet.
+.site-links[popover], .scene-panel {
     position: fixed;
     inset: auto;
     box-sizing: border-box;
@@ -229,129 +123,107 @@ $settle: cubic-bezier(.25, 1.4, .4, 1);
     overflow-y: auto;
     overscroll-behavior: contain;
     margin: 0;
-    padding: 8px;
+    padding: $space-sm;
     border: 0;
-    box-shadow: 0 18px 48px -10px rgba(14, 21, 35, .28), 0 2px 9px rgba(17, 24, 39, .12);
-    -webkit-backdrop-filter: blur(26px) saturate(165%);
-    backdrop-filter: blur(26px) saturate(165%);
-    transition: transform .2s ease-in, opacity .17s, border-radius .2s,
-        display .2s allow-discrete, overlay .2s allow-discrete;
+    background: tint(smoke, 0.78);
     opacity: 0;
-    border-radius: 50%;
-    transform: var(--from-button, none);
-    pointer-events: none;
+    translate: 0 -6px;
+    transition: opacity 0.16s, translate 0.16s, display 0.16s allow-discrete, overlay 0.16s allow-discrete;
 }
-.glass:popover-open {
+.site-links:popover-open, .scene-panel:popover-open {
     opacity: 1;
-    transform: translateZ(0);
-    border-radius: 27px;
-    pointer-events: auto;
-    transition: none;
+    translate: 0;
 }
-.site-links[popover] { width: 14rem; }
+@starting-style {
+    .site-links:popover-open, .scene-panel:popover-open {
+        opacity: 0;
+        translate: 0 -6px;
+    }
+}
+.site-links[popover] { width: 13rem; }
 .site-links[popover] a {
     display: flex;
-    border-radius: 20px;
     justify-content: space-between;
-    min-height: 46px;
+    padding: 0 $space-sm;
 }
-.site-links[popover] a[aria-current]::after { content: "✓"; }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .scene-panel, .site-links[popover] { --surface: #f8f9fb; }
-}
+.site-links[popover] a[aria-current]::after { content: "←"; display: inline-block; }  // (inline-block: not underlined)
 
-.scene-panel { width: 23rem; padding: 16px 12px 10px; }
-.scene-panel button, .zen-dock button {
-    min-height: 44px;
-    border-radius: 22px;
-    padding: 0 6px;
-    background: transparent;
-}
+.scene-panel { width: 22rem; padding: $space-md $space-sm $space-sm; }
 .scene-panel__label {
-    font-size: .875rem;
-    font-weight: 600;
-    margin: 0 8px 6px;
-    color: #494b53;
+    margin: 0 $space-sm $space-xs;
+    font-size: 0.875rem;
+    opacity: 0.75;
 }
 .scene-options {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    font-size: .875rem;
+    font-size: 0.875rem;
 }
-.scene-options + .scene-panel__label { margin-top: 16px; }
-.glass .scene-options [aria-pressed="true"] {
-    background-color: var(--selected);
-    font-weight: 650;
-}
+.scene-options + .scene-panel__label { margin-top: $space-md; }
 .scene-panel [data-scene] {
     display: grid;
     justify-items: center;
-    align-content: center;
     gap: 6px;
-    padding: 8px 1px;
-    font-size: .8125rem;
-    border-radius: 17px;
+    padding: $space-sm 0;
 }
+// A swatch of each time of day: sky over sea, with the sun.
 .sky-sample {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     background: radial-gradient(circle at 63% 54%, #fff4ce 0 12%, transparent 14%),
         linear-gradient(var(--sky, #508ac6), var(--horizon, #bddafa) 62%, #5c8ca8 63%, #2f6582);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
 }
-[data-scene="auto"] .sky-sample { background: linear-gradient(100deg,#232946 50%,#f9fafc 51%); }
+[data-scene="auto"] .sky-sample { background: linear-gradient(100deg, #232946 50%, #f9fafc 51%); }
 [data-scene="dawn"] .sky-sample { --sky: #998ebf; --horizon: #f5bbab; }
 [data-scene="golden"] .sky-sample { --sky: #ef9756; --horizon: #ffda89; }
 [data-scene="dusk"] .sky-sample { --sky: #564777; --horizon: #dd8a67; }
 [data-scene="night"] .sky-sample { --sky: #10142b; --horizon: #3f5487; }
 .scene-panel__row {
     display: flex;
-    justify-content: space-between;
     flex-wrap: wrap;
-    margin-top: 12px;
-    padding-top: 8px;
-    border-top: 1px solid rgba(0, 0, 0, .12);
-    font-size: .9375rem;
+    justify-content: space-between;
+    margin-top: $space-sm;
+    padding-top: $space-sm;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
 }
 .glass [data-sound], .glass [data-zen] {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 10px;
+    gap: $space-sm;
 }
+// The sound button reads as a switch.
 [data-sound]::after {
     content: "";
-    width: 34px;
-    height: 21px;
-    border-radius: 999px;
-    background: radial-gradient(circle at 10.5px 50%, white 8px, transparent 9px) rgba(104, 111, 124, .38);
+    width: 30px;
+    height: 18px;
+    border-radius: 9px;
+    background: radial-gradient(circle at 9px 50%, var(--color-paper) 6px, transparent 7px) rgba(255, 255, 255, 0.22);
 }
+.glass [data-sound][aria-pressed="true"] { background: none; }
 [data-sound][aria-pressed="true"]::after {
-    background: radial-gradient(circle at 23.5px 50%, white 8px, transparent 9px) #198754;
+    background: radial-gradient(circle at 21px 50%, var(--color-paper) 6px, transparent 7px) #3f8f62;
 }
-@media (hover: hover) {
-    .scene-panel button:hover, .zen-dock button:hover { background-color: var(--wash); }
-}
-@media (max-width: 365px) {
+@include below($bp-small) {
     .scene-options { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
-    .scene-panel__row { justify-content: center; }
 }
 
-// Zen mode reveals the beach. The dock recedes when idle.
+// ---- zen mode: the page is put away and a dock recedes when idle
+
 .header, .sheet {
-    transition: opacity .55s ease, transform .7s cubic-bezier(.3, .6, .2, 1), visibility 0s;
+    transition: opacity 0.55s ease, transform 0.7s cubic-bezier(0.3, 0.6, 0.2, 1), visibility 0s;
 }
 html.zen { overflow: hidden; }
 html.zen .header, html.zen .sheet {
     visibility: hidden;
     opacity: 0;
     pointer-events: none;
-    transition-delay: 0s, 0s, .7s;
+    transition-delay: 0s, 0s, 0.7s;
 }
 html.zen .header { transform: translateY(-24px); }
-html.zen .sheet { transform: translateY(48px) scale(.98); }
+html.zen .sheet { transform: translateY(48px) scale(0.98); }
 .zen-dock {
     position: fixed;
     z-index: 10;
@@ -361,27 +233,25 @@ html.zen .sheet { transform: translateY(48px) scale(.98); }
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 6px 12px;
+    gap: $space-xs $space-md;
     box-sizing: border-box;
-    max-height: calc(100dvh - 48px);
-    overflow-y: auto;
     width: max-content;
     max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
     padding: $space-sm;
-    border-radius: 30px;
-    font-size: .9375rem;
+    font-size: 0.9375rem;
     visibility: hidden;
     opacity: 0;
     transform: translate(-50%, 12px);
-    transition: opacity .5s ease, transform .5s ease, visibility 0s linear .5s;
+    transition: opacity 0.5s ease, transform 0.5s ease, visibility 0s linear 0.5s;
 }
 .zen-dock:focus { outline: none; }
-.zen-dock button { padding-inline: 12px; }
 html.zen .zen-dock {
     visibility: visible;
     opacity: 1;
     transform: translate(-50%, 0);
-    transition-delay: .4s, .4s, 0s;
+    transition-delay: 0.4s, 0.4s, 0s;
 }
 html.zen-idle .zen-dock {
     pointer-events: none;
@@ -391,29 +261,26 @@ html.zen-idle .zen-dock {
     transition-duration: 1.2s;
 }
 html.zen-idle, html.zen-idle * { cursor: none; }
-@media (max-width: 500px) {
+@include below($bp-mobile) {
     .zen-dock .scene-options { width: 100%; }
     .zen-dock button { padding-inline: 4px; }
 }
+
 @media (prefers-reduced-motion: reduce) {
-    .header, .sheet, .glass, .glass:popover-open, .site-links[popover], .header a, .header button,
-    .menu-button svg, .site-links.is-ready::before, html.zen .header, html.zen .sheet,
-    html.zen .zen-dock, html.zen-idle .zen-dock { transition: none; }
-    .header .header__bar, .header a, .header button, html.zen .header, html.zen .sheet,
-    .glass:popover-open { transform: none !important; }
+    .header, .sheet, .site-links[popover], .scene-panel, .menu-button svg,
+    .zen-dock, html.zen .zen-dock, html.zen-idle .zen-dock { transition: none; }
+    html.zen .header, html.zen .sheet { transform: none; }
     .zen-dock, html.zen .zen-dock, html.zen-idle .zen-dock { transform: translateX(-50%); }
 }
+// Solid, plain surfaces when transparency or low contrast would get in the way.
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-    .glass, .glass.has-lens {
-        --wash: rgba(0, 0, 0, .09);
-        --selected: rgba(0, 0, 0, .16);
-        color: #000;
-        text-shadow: none;
-        background: #f8f9fb;
-        box-shadow: 0 0 0 1px currentColor;
+    .glass, .site-links[popover], .scene-panel {
+        background: tint(smoke);
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
+        text-shadow: none;
+        box-shadow: 0 0 0 1px currentColor;
     }
-    .glass::before, .glass::after, .glass__lens { display: none; }
-    .site-links a[aria-current], .glass button[aria-pressed="true"] { text-decoration: underline; }
+    .glass::before { display: none; }
+    .glass button[aria-pressed="true"] { text-decoration: underline; }
 }

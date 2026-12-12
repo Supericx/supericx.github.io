@@ -10,18 +10,16 @@
  * is remembered. A browser only lets a page start sound after a click or
  * key press on it, so on later pages it resumes at the first one.
  */
-(function () {
-    'use strict';
+const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+if (AudioContextClass) setUp();
 
-    var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-
+function setUp() {
     // Centreline schedule shared with arrival(), waveSize() and swashAt()
     // in assets/js/beach/glsl.js. Times and distances are seconds and metres.
-    var PERIOD = 9;
-    var SPEED = 3;
-    var SET_ANGLE = 2 * Math.PI / 400;
-    var VOLUME = 0.5;
+    const PERIOD = 9;
+    const SPEED = 3;
+    const SET_ANGLE = 2 * Math.PI / 400;
+    const VOLUME = 0.5;
 
     function clock() {
         return (Date.now() / 1000) % 3600;
@@ -32,14 +30,14 @@
     }
 
     function waveSize(n) {
-        var a = SET_ANGLE * n;
-        var group = 0.68 * Math.sin(47 * a + 2.1) + 0.32 * Math.sin(23 * a - 1.3);
-        var size = 1 + 0.25 * Math.sin(61 * a + 0.65) + 0.16 * Math.sin(149 * a + 0.4);
+        const a = SET_ANGLE * n;
+        const group = 0.68 * Math.sin(47 * a + 2.1) + 0.32 * Math.sin(23 * a - 1.3);
+        const size = 1 + 0.25 * Math.sin(61 * a + 0.65) + 0.16 * Math.sin(149 * a + 0.4);
         return size * (0.56 + 0.44 * smoothstep(-0.97, -0.09, group));
     }
 
     function smoothstep(lo, hi, value) {
-        var x = Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
+        const x = Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
         return x * x * (3 - 2 * x);
     }
 
@@ -48,43 +46,43 @@
     }
 
     function surf() {
-        var t = clock();
-        var atSand = t - 0.8 / SPEED;
-        var n = Math.round(atSand / PERIOD);
+        const t = clock();
+        const atSand = t - 0.8 / SPEED;
+        let n = Math.round(atSand / PERIOD);
         if (atSand < arrival(n)) n--;
         // A short set can have a second crest breaking offshore before
         // the first one reaches the sand. Include both in the roar.
-        var crash = 0;
-        for (var i = 1; i <= 2; i++) {
-            var next = waveSize(n + i);
-            var sinceBreak = t - arrival(n + i) + (6 + 10 * next) / SPEED;
+        let crash = 0;
+        for (let i = 1; i <= 2; i++) {
+            const next = waveSize(n + i);
+            const sinceBreak = t - arrival(n + i) + (6 + 10 * next) / SPEED;
             if (sinceBreak > 0) {
-                var onset = 1 - Math.exp(-sinceBreak / 0.25);
+                const onset = 1 - Math.exp(-sinceBreak / 0.25);
                 crash = Math.max(crash, next * breakPower(next) * onset * (0.35 + 0.65 * Math.exp(-sinceBreak / 1.8)));
             }
         }
         // The last wave rushes up the sand, then slides back with a fizz.
-        var size = waveSize(n);
-        var sinceShore = atSand - arrival(n);
+        let size = waveSize(n);
+        const sinceShore = atSand - arrival(n);
         // The last wave's roar dies away as it turns into the swash.
         crash = Math.max(crash, size * breakPower(size) * 0.35 * Math.exp(-sinceShore / 0.8));
         size *= 0.2 + 0.8 * breakPower(size);
-        var swash = size * (1 - Math.exp(-sinceShore / 0.15)) * Math.exp(-sinceShore / 1.2);
-        var fizz = size * Math.min(1, Math.max(0, (sinceShore - 0.8) / 0.8)) * Math.exp(-sinceShore / 2.5);
-        return { crash: crash, swash: swash, fizz: fizz };
+        const swash = size * (1 - Math.exp(-sinceShore / 0.15)) * Math.exp(-sinceShore / 1.2);
+        const fizz = size * Math.min(1, Math.max(0, (sinceShore - 0.8) / 0.8)) * Math.exp(-sinceShore / 2.5);
+        return { crash, swash, fizz };
     }
 
-    var context = null;
-    var master;
-    var layers;
-    var ticker = null;
-    var on = false;
+    let context = null;
+    let master;
+    let layers;
+    let ticker = null;
+    let on = false;
 
     function noise(seconds) {
-        var buffer = context.createBuffer(2, Math.round(context.sampleRate * seconds), context.sampleRate);
-        for (var channel = 0; channel < 2; channel++) {
-            var data = buffer.getChannelData(channel);
-            for (var i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const buffer = context.createBuffer(2, Math.round(context.sampleRate * seconds), context.sampleRate);
+        for (let channel = 0; channel < 2; channel++) {
+            const data = buffer.getChannelData(channel);
+            for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
         }
         return buffer;
     }
@@ -92,30 +90,30 @@
     // Looping noise through a filter and a gain. Each layer starts at a
     // different point in the buffer so the layers don't move together.
     function layer(buffer, type, frequency, q, offset) {
-        var source = context.createBufferSource();
+        const source = context.createBufferSource();
         source.buffer = buffer;
         source.loop = true;
-        var filter = context.createBiquadFilter();
+        const filter = context.createBiquadFilter();
         filter.type = type;
         filter.frequency.value = frequency;
         filter.Q.value = q;
-        var gain = context.createGain();
+        const gain = context.createGain();
         gain.gain.value = 0;
         source.connect(filter).connect(gain).connect(master);
         source.start(0, offset);
-        return { filter: filter, gain: gain };
+        return { filter, gain };
     }
 
     function build() {
         context = new AudioContextClass();
-        var limiter = context.createDynamicsCompressor();
+        const limiter = context.createDynamicsCompressor();
         limiter.threshold.value = -12;
         limiter.ratio.value = 4;
         limiter.connect(context.destination);
         master = context.createGain();
         master.gain.value = 0;
         master.connect(limiter);
-        var buffer = noise(6);
+        const buffer = noise(6);
         layers = {
             rumble: layer(buffer, 'lowpass', 160, 0.5, 0),
             crash: layer(buffer, 'lowpass', 500, 0.7, 1.5),
@@ -127,21 +125,21 @@
     }
 
     function tick() {
-        var level = surf();
-        var now = context.currentTime;
+        const level = surf();
+        const now = context.currentTime;
         layers.crash.filter.frequency.setTargetAtTime(350 + 1700 * level.crash, now, 0.08);
         layers.crash.gain.gain.setTargetAtTime(0.06 + 0.8 * level.crash, now, 0.08);
         layers.swash.gain.gain.setTargetAtTime(0.45 * level.swash, now, 0.08);
         layers.fizz.gain.gain.setTargetAtTime(0.22 * level.fizz, now, 0.1);
         // Rain: a steady patter that comes and goes with the weather.
-        var rain = window.Beach && window.Beach.rain ? window.Beach.rain() : 0;
+        const rain = window.Beach && window.Beach.rain ? window.Beach.rain() : 0;
         layers.rain.gain.gain.setTargetAtTime(rain * (0.16 + 0.03 * Math.sin(now * 0.7)), now, 0.4);
     }
 
     function remember(value) {
         try {
             localStorage.setItem('beach-sound', value ? 'on' : 'off');
-        } catch (error) { /* storage unavailable */ }
+        } catch { /* storage unavailable */ }
     }
 
     function announce() {
@@ -181,13 +179,13 @@
         master.gain.setTargetAtTime(0, context.currentTime, 0.2);
         clearInterval(ticker);
         ticker = null;
-        setTimeout(function () {
+        setTimeout(() => {
             if (!on) context.suspend();
         }, 1200);
     }
 
     // No sound from a tab nobody is looking at.
-    document.addEventListener('visibilitychange', function () {
+    document.addEventListener('visibilitychange', () => {
         if (!context || !on) return;
         if (document.visibilityState === 'hidden') context.suspend();
         else context.resume();
@@ -203,5 +201,5 @@
 
     try {
         if (localStorage.getItem('beach-sound') === 'on') start();
-    } catch (error) { /* storage unavailable */ }
-})();
+    } catch { /* storage unavailable */ }
+}

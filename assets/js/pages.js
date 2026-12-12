@@ -93,7 +93,7 @@ async function visit(url, target) {
             throw new Error('Incompatible page');
         }
         display(doc, url, target);
-    } catch (error) {
+    } catch {
         if (controller.signal.aborted) return;
         if (target !== undefined || location.href === url.href) location.replace(url);
         else location.assign(url);

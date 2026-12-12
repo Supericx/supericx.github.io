@@ -39,7 +39,7 @@ export function toScene(x, y, z, out) {
 
 // One triangle that covers the whole viewport.
 export function fullScreenTriangle() {
-    var geometry = new THREE.BufferGeometry();
+    const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     return geometry;
 }
@@ -47,14 +47,14 @@ export function fullScreenTriangle() {
 // A full-screen pass: render(target) draws material over all of target
 // (null for the canvas).
 export function fullScreenPass(renderer, material) {
-    var scene = new THREE.Scene();
-    var quad = new THREE.Mesh(fullScreenTriangle(), material);
+    const scene = new THREE.Scene();
+    const quad = new THREE.Mesh(fullScreenTriangle(), material);
     quad.frustumCulled = false;
     scene.add(quad);
-    var camera = new THREE.Camera();
+    const camera = new THREE.Camera();
     return {
-        material: material,
-        scene: scene,                    // for compiling its shader ahead of time
+        material,
+        scene,                    // for compiling its shader ahead of time
         render: function (target) {
             renderer.setRenderTarget(target);
             renderer.render(scene, camera);
@@ -66,8 +66,8 @@ export function fullScreenPass(renderer, material) {
 export function passMaterial(fragmentShader, uniforms) {
     return new THREE.ShaderMaterial({
         vertexShader: VERTEX,
-        fragmentShader: fragmentShader,
-        uniforms: uniforms,
+        fragmentShader,
+        uniforms,
         depthTest: false,
         depthWrite: false,
         toneMapped: false
@@ -77,8 +77,8 @@ export function passMaterial(fragmentShader, uniforms) {
 // A half-float colour target; with depth, it also keeps a float depth
 // texture the camera passes can read.
 export function hdrTarget(width, height, withDepth, count = 1) {
-    var target = new THREE.WebGLRenderTarget(width, height, {
-        count: count,
+    const target = new THREE.WebGLRenderTarget(width, height, {
+        count,
         type: THREE.HalfFloatType,
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
@@ -92,4 +92,32 @@ export function hdrTarget(width, height, withDepth, count = 1) {
         target.depthTexture.magFilter = THREE.NearestFilter;
     }
     return target;
+}
+
+// ---- small helpers shared by the beach
+
+export function lerp(a, b, k) { return a + (b - a) * k; }
+export function lerp3(a, b, k) { return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; }
+export function luma(c) { return 0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2]; }
+export function smoothstep(a, b, x) {
+    const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+}
+
+// The Halton low-discrepancy sequence: well-spread sub-pixel offsets.
+export function halton(index, base) {
+    let result = 0;
+    let f = 1;
+    while (index > 0) {
+        f /= base;
+        result += f * (index % base);
+        index = Math.floor(index / base);
+    }
+    return result;
+}
+
+// Scene time follows the wall clock, so moving between pages doesn't restart
+// the waves. It wraps hourly to stay precise as a 32-bit float.
+export function clock() {
+    return (Date.now() / 1000) % 3600;
 }

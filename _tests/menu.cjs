@@ -16,24 +16,16 @@ async function open(t, width, options = {}) {
     return page;
 }
 
-test('desktop highlight follows a press, keyboard focus and browser history', async t => {
+test('the header marks the current section through navigation and history', async t => {
     const page = await open(t, 1200);
-    const notes = page.locator('header [href="/notes/"]');
-    const matches = link => link.evaluate(el =>
-        parseFloat(el.closest('ul').style.getPropertyValue('--x')) === el.offsetLeft);
-    await notes.hover();
-    await page.mouse.down();
-    assert.ok(await matches(notes));
-    await page.mouse.up();
+    const current = () => page.locator('header nav a[aria-current]').getAttribute('href');
+    assert.equal(await current(), '/posts/');
+    await page.locator('header [href="/notes/"]').click();
     await page.waitForSelector('.sheet--notes');
-    await page.mouse.move(0, 0);
-    assert.ok(await matches(notes));
+    assert.equal(await current(), '/notes/');
     await page.goBack();
     await page.waitForSelector('.sheet--posts');
-    assert.ok(await matches(page.locator('header [href="/posts/"]')));
-    await page.locator('header [href="/posts/"]').focus();
-    await page.keyboard.press('Tab');
-    assert.ok(await matches(notes));
+    assert.equal(await current(), '/posts/');
 });
 
 test('phone menu updates the section, dismisses, and survives a change to desktop width', async t => {
@@ -54,12 +46,11 @@ test('phone menu updates the section, dismisses, and survives a change to deskto
     assert.ok(links.x >= bar.x && links.x + links.width <= bar.x + bar.width);
 });
 
-test('reduced motion keeps the glass legible when switching the still scene', async t => {
+test('with reduced motion the panel opens still, and the menu works from the keyboard', async t => {
     const page = await open(t, 390, { reducedMotion: 'reduce' });
-    await page.waitForSelector('.header__bar.has-lens.is-dark');
     await page.locator('.scene-button').click();
     await page.locator('#scene-panel [data-scene="day"]').click();
-    await page.waitForSelector('.header__bar.has-lens:not(.is-dark)');
+    assert.equal(await page.locator('#scene-panel [data-scene="day"]').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#scene-panel').evaluate(el => el.getAnimations().length), 0);
     await page.keyboard.press('Escape');
     await page.locator('.menu-button').focus();

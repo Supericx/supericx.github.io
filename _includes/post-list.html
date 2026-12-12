@@ -13,7 +13,6 @@ description under its title), date_format (optional).
             <span class="toc__leader" aria-hidden="true"></span>
             <time class="date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: date_format }}</time>
         </a>
-        {% include share.html item=post compact=true %}
         {%- if include.summary and post.description %}
         <p class="toc__summary">{{ post.description }}</p>
         {%- endif %}

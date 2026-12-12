@@ -5,9 +5,7 @@ title: Posts
 permalink: /posts/
 ---
 <article>
-    {%- include back-link.html %}
     <h1 class="page-title">Posts</h1>
-    <p class="page-follow"><a href="/feed.xml">posts feed</a></p>
     {%- assign years = site.posts | group_by_exp: "post", "post.date | date: '%Y'" %}
     {%- for year in years %}
     <section class="archive-year" aria-labelledby="year-{{ year.name }}">
@@ -15,4 +13,5 @@ permalink: /posts/
         {% include post-list.html posts=year.items summary=true date_format='%b %-d' %}
     </section>
     {%- endfor %}
+    <p class="page-follow"><a href="/feed.xml">Follow the posts (Atom feed)</a></p>
 </article>

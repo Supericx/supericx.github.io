@@ -35,7 +35,8 @@ exclude:
   - README.md
   - LICENSE
   - CLAUDE.md
-  - Redesigning Companies with AI and Humans.md
+  - package.json
+  - _tests
   - _posts/archive
   - assets/img/disk_info.png     # images used only by archived posts
   - assets/img/openCL.png

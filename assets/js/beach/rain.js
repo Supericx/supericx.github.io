@@ -12,8 +12,8 @@
  * which would otherwise average thin, fast streaks away.
  */
 import * as THREE from 'three';
-import { COMMON } from './glsl.js?v={{ site.time | date: '%s' }}';
-import { TO_SCENE } from './util.js?v={{ site.time | date: '%s' }}';
+import { COMMON } from './glsl.js?v={{ site.time | date: "%s" }}';
+import { TO_SCENE } from './util.js?v={{ site.time | date: "%s" }}';
 
 const COUNT = 12000;
 // The box of air, in beach coordinates (metres): x, y and z from, z to sea.
@@ -59,24 +59,24 @@ void main() {
 `;
 
 export function createRain(uniforms) {
-    var seeds = new Float32Array(COUNT * 2 * 4);
-    var tails = new Float32Array(COUNT * 2);
-    for (var i = 0; i < COUNT; i++) {
-        var s = [Math.random(), Math.random(), Math.random(), Math.random()];
-        for (var end = 0; end < 2; end++) {
+    const seeds = new Float32Array(COUNT * 2 * 4);
+    const tails = new Float32Array(COUNT * 2);
+    for (let i = 0; i < COUNT; i++) {
+        const s = [Math.random(), Math.random(), Math.random(), Math.random()];
+        for (let end = 0; end < 2; end++) {
             seeds.set(s, (i * 2 + end) * 4);
             tails[i * 2 + end] = end;
         }
     }
-    var geometry = new THREE.BufferGeometry();
+    const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COUNT * 2 * 3), 3));
     geometry.setAttribute('seed', new THREE.BufferAttribute(seeds, 4));
     geometry.setAttribute('tail', new THREE.BufferAttribute(tails, 1));
 
-    var material = new THREE.ShaderMaterial({
+    const material = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
-        uniforms: uniforms,
+        uniforms,
         transparent: true,
         depthTest: true,
         depthWrite: false,
@@ -85,7 +85,7 @@ export function createRain(uniforms) {
         blendSrc: THREE.OneFactor,
         blendDst: THREE.OneMinusSrcAlphaFactor
     });
-    var lines = new THREE.LineSegments(geometry, material);
+    const lines = new THREE.LineSegments(geometry, material);
     lines.frustumCulled = false;
     return lines;
 }

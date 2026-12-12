@@ -22,5 +22,26 @@ $space-2xl: 3rem;     // 48px
 $space-3xl: 4rem;     // 64px
 
 // BREAKPOINTS
+// Use the mixins below rather than writing widths into media queries.
+$bp-small: 400px;     // the narrowest phones
 $bp-mobile: 600px;
 $bp-tablet: 900px;
+
+@mixin below($bp) {
+    @media (max-width: $bp - 0.02px) { @content; }
+}
+@mixin above($bp) {
+    @media (min-width: $bp) { @content; }
+}
+
+// SHAPES
+$radius-glass: 14px;   // the glass controls over the scene
+$radius-control: 9px;  // buttons inside them
+
+// COLOURS
+// A colour token from :root (kept there as channels, e.g. --ink: 43 38 33) at
+// a given strength: tint(ink, 0.22). Written out for the browser, since the
+// Sass compiler GitHub Pages uses can't read rgb(var(--ink) / 0.22) itself.
+@function tint($name, $alpha: 1) {
+    @return unquote("rgb(var(--#{$name}) / #{$alpha})");
+}

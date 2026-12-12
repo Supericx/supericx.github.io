@@ -10,8 +10,8 @@
  * displacement (x,z), outgoing speed and the churn where waves meet.
  */
 import * as THREE from 'three';
-import { COMMON, SURF } from './glsl.js?v={{ site.time | date: '%s' }}';
-import { RAW_VERTEX, fullScreenPass, hdrTarget } from './util.js?v={{ site.time | date: '%s' }}';
+import { COMMON, SURF } from './glsl.js?v={{ site.time | date: "%s" }}';
+import { RAW_VERTEX, fullScreenPass, hdrTarget } from './util.js?v={{ site.time | date: "%s" }}';
 
 // Logarithmic distance and a wider spacing at the sides keep individual
 // cells about 2 by 4 cm at the centre of the high-quality foreground.
@@ -193,12 +193,12 @@ void main() {
 `;
 
 export function createFoam(renderer, uniforms) {
-    var targets = [hdrTarget(1, 1, false, 2), hdrTarget(1, 1, false, 2)];
-    var grid = new THREE.Vector2();
-    var lastTime = null;
-    var current = 0;
+    const targets = [hdrTarget(1, 1, false, 2), hdrTarget(1, 1, false, 2)];
+    const grid = new THREE.Vector2();
+    let lastTime = null;
+    let current = 0;
 
-    var pass = fullScreenPass(renderer, new THREE.RawShaderMaterial({
+    const pass = fullScreenPass(renderer, new THREE.RawShaderMaterial({
         glslVersion: '300 es',
         vertexShader: RAW_VERTEX,
         fragmentShader: UPDATE,
@@ -214,20 +214,20 @@ export function createFoam(renderer, uniforms) {
         depthTest: false,
         depthWrite: false
     }));
-    var material = pass.material;
+    const material = pass.material;
 
     return {
         scene: pass.scene,
         setQuality: function (level) {
             grid.fromArray(GRID[level]);
-            targets.forEach(function (target) { target.setSize(grid.x, grid.y); });
+            targets.forEach((target) => { target.setSize(grid.x, grid.y); });
             lastTime = null;
         },
         update: function (dt) {
-            var next = 1 - current;
+            const next = 1 - current;
             material.uniforms.uPrev.value = targets[current].texture;
             material.uniforms.uPrevFlow.value = targets[current].textures[1];
-            var time = uniforms.uTime.value;
+            const time = uniforms.uTime.value;
             // Never drag an old wave into a new one on resuming a tab,
             // restoring a context or rendering a reduced-motion still.
             material.uniforms.uHistory.value = dt > 0 && lastTime !== null && Math.abs(time - lastTime) < 0.2 ? 1 : 0;
