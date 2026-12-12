@@ -1,12 +1,12 @@
 /*
- * The scene panel and zen mode (markup in _includes/scene-controls.html).
+ * Header navigation, the scene panel and zen mode.
  *
  * - The sun button in the header opens the panel: pick the scene (auto
  *   follows local time) and the weather (auto changes daily), turn the surf
  *   sound on or off, or go into zen mode.
  * - Zen mode puts the page away and leaves the beach. A small dock appears
  *   while the pointer moves and fades, with the cursor, when it rests.
- *   Esc or "back to the page" returns.
+ *   Esc or "Back to page" returns.
  */
 (function () {
     'use strict';
@@ -17,7 +17,65 @@
     var openButton = document.querySelector('.scene-button');
     var beach = window.Beach;
     var sound = window.SurfSound;
-    if (!panel || !dock || !openButton || !panel.showPopover) return;
+    if (!panel || !dock || !openButton) return;
+
+    var menu = document.querySelector('.menu-button');
+    var links = document.getElementById('site-links');
+    var compact = matchMedia('(max-width: 599px)');
+
+    // Keep a single set of real links for keyboard, touch and normal
+    // browser navigation. At rest the highlight returns to the current page.
+    function highlight(link) {
+        if (links.hasAttribute('popover')) return;
+        // On first entry the fill appears under the pointer. Only travel
+        // across the bar when there is already a visible selection.
+        links.classList.toggle('is-sliding', !!link && links.style.getPropertyValue('--visible') === '1');
+        if (link) {
+            links.style.setProperty('--x', link.offsetLeft + 'px');
+            links.style.setProperty('--width', link.offsetWidth + 'px');
+        }
+        links.style.setProperty('--scale', link ? '1' : '.88');
+        links.style.setProperty('--visible', link ? '1' : '0');
+    }
+
+    function currentLink() {
+        var current = links.querySelector('[aria-current]');
+        var label = current ? current.textContent.trim() : 'Menu';
+        menu.querySelector('span').textContent = label;
+        menu.setAttribute('aria-label', current ? label + ', open navigation menu' : label);
+        highlight(links.querySelector(':focus-visible, a:active') || current);
+    }
+
+    function layout() {
+        var popup = compact.matches && !!links.showPopover;
+        links.classList.remove('is-ready');
+        links.toggleAttribute('popover', popup);
+        links.classList.toggle('glass', popup);
+        // The desktop list is positioned relative to its place in the bar.
+        links.style.removeProperty('left');
+        links.style.removeProperty('top');
+        menu.hidden = !popup;
+        currentLink();
+        if (!popup) links.classList.add('is-ready');
+    }
+    layout();
+    compact.addEventListener('change', layout);
+    new MutationObserver(currentLink).observe(links, {
+        subtree: true, attributes: true, attributeFilter: ['aria-current']
+    });
+    if (window.ResizeObserver) new ResizeObserver(currentLink).observe(links);
+    links.addEventListener('pointerover', function (event) {
+        var link = event.target.closest('a');
+        if (link) highlight(link);
+    });
+    links.addEventListener('pointerleave', currentLink);
+    links.addEventListener('focusin', function (event) { highlight(event.target.closest('a')); });
+    links.addEventListener('focusout', function () { queueMicrotask(currentLink); });
+
+    if (!panel.showPopover) {
+        panel.hidden = true;
+        return;
+    }
 
     function each(selector, callback) {
         Array.prototype.forEach.call(document.querySelectorAll(selector), callback);
@@ -70,7 +128,6 @@
     function showSound(isOn) {
         each('[data-sound]', function (button) {
             button.setAttribute('aria-pressed', String(isOn));
-            button.textContent = 'sound: ' + (isOn ? 'on' : 'off');
         });
     }
 
@@ -90,28 +147,49 @@
 
     // ------------------------------------------------------------ panel
 
-    openButton.closest('li').hidden = false;
+    openButton.hidden = false;
 
-    // Hang the panel under the button, kept on screen.
-    function placePanel() {
-        var button = openButton.getBoundingClientRect();
-        var width = panel.offsetWidth;
-        var header = openButton.closest('header').getBoundingClientRect();
-        var top = Math.min(header.bottom + 8, window.innerHeight - panel.offsetHeight - 12);
-        panel.style.top = Math.round(Math.max(12, top)) + 'px';
-        panel.style.left = Math.round(Math.max(16, Math.min(button.right + 10 - width, window.innerWidth - width - 16))) + 'px';
+    var reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    function anchorPopup(popup, trigger) {
+        function place() {
+            if (!popup.matches(':popover-open') || !trigger.offsetWidth) return;
+            var button = trigger.getBoundingClientRect();
+            var width = popup.offsetWidth, height = popup.offsetHeight;
+            var left = Math.round(Math.max(16, Math.min(button.right - width, innerWidth - width - 16)));
+            var top = Math.round(Math.max(12, Math.min(button.bottom + 10, innerHeight - height - 12)));
+            popup.style.left = left + 'px';
+            popup.style.top = top + 'px';
+            var dx = button.left + (button.width - width) / 2 - left;
+            var dy = button.top + (button.height - height) / 2 - top;
+            var from = 'translate(' + dx + 'px,' + dy + 'px) scale(' +
+                button.width / width + ',' + button.height / height + ')';
+            popup.style.setProperty('--from-button', from);
+            return from;
+        }
+        // A popover can only be measured after it has entered the top layer.
+        // Start the spring there, before the first paint, from the button's bounds.
+        function reveal() {
+            var from = place();
+            if (!from || reduceMotion.matches) return;
+            popup.animate([{ transform: from, borderRadius: '50%' }, { transform: 'none', borderRadius: '27px' }],
+                { duration: 350, easing: 'cubic-bezier(.22, 1.2, .38, 1)' });
+            popup.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 115, easing: 'ease-out' });
+        }
+        function close() {
+            if (popup.matches(':popover-open')) popup.hidePopover();
+        }
+        popup.addEventListener('beforetoggle', function (event) {
+            if (event.newState === 'open') requestAnimationFrame(reveal);
+        });
+        window.addEventListener('resize', place);
+        window.addEventListener('scroll', close, { passive: true });
+        window.addEventListener('popstate', close);
     }
-
-    panel.addEventListener('toggle', function (event) {
-        if (event.newState === 'open') placePanel();
+    anchorPopup(panel, openButton);
+    anchorPopup(links, menu);
+    links.addEventListener('click', function (event) {
+        if (event.target.closest('a') && links.matches(':popover-open')) links.hidePopover();
     });
-    window.addEventListener('resize', function () {
-        if (panel.matches(':popover-open')) placePanel();
-    });
-    // The panel stays put while the header scrolls away, so close it.
-    window.addEventListener('scroll', function () {
-        if (panel.matches(':popover-open')) panel.hidePopover();
-    }, { passive: true });
 
     // ------------------------------------------------------------ zen
 
@@ -160,4 +238,7 @@
     window.addEventListener('keydown', function (event) {
         if (event.key === 'Escape') exitZen();
     });
+    // History navigation reuses the header. Reveal the destination even
+    // when the reader goes Back with the panel open or in zen mode.
+    window.addEventListener('popstate', exitZen);
 })();

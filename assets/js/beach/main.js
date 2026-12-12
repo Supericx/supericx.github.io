@@ -587,6 +587,8 @@ function start() {
         renderer.clear(true, false, false);
         if (uniforms.uRain.value > 0.001) renderer.render(weatherLayer, camera);
         post.render(sceneTarget, overlayTarget, camera, { smooth: animate, focus: QUALITY[level].focus });
+        // The glass samples this frame before WebGL discards its drawing buffer.
+        canvas.dispatchEvent(new Event('beach:frame'));
     }
 
     // ---- a lost graphics context

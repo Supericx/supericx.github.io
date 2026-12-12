@@ -1,0 +1,419 @@
+// The two small controls share the live sky. Menus sit over the paper
+// instead, so they scatter more light to keep the text behind them quiet.
+$controls-font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
+$settle: cubic-bezier(.25, 1.4, .4, 1);
+
+@property --glint {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
+.glass {
+    --surface: rgba(245, 248, 255, .58);
+    --wash: rgba(10, 20, 42, .09);
+    --selected: rgba(10, 20, 42, .13);
+    --glint: 0;
+    position: relative;
+    isolation: isolate;
+    color: #0c1018;
+    background: var(--surface);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    backdrop-filter: blur(12px) saturate(150%);
+    box-shadow: 0 7px 21px -5px rgba(10, 17, 32, .24), 0 1px 4px rgba(15, 23, 40, .12);
+    font: 500 1rem/1.25 $controls-font;
+    letter-spacing: -.015em;
+}
+.glass.is-dark, .zen-dock {
+    --surface: rgba(28, 34, 47, .56);
+    --wash: rgba(255, 255, 255, .12);
+    --selected: rgba(255, 255, 255, .2);
+    color: #fff;
+    text-shadow: 0 .5px 1.5px rgba(0, 8, 20, .26);
+}
+.glass::before, .glass::after, .glass__lens {
+    position: absolute;
+    pointer-events: none;
+    inset: 0;
+    border-radius: inherit;
+    z-index: -1;
+}
+.glass::before, .glass::after {
+    content: "";
+}
+// A narrow reflection at grazing angles, with a weaker return opposite it.
+.glass::before {
+    padding: 1px;
+    background:
+        radial-gradient(95px 46px at var(--light-x, 50%) var(--light-y, 50%), rgba(255,255,255, var(--glint)), transparent),
+        linear-gradient(calc(180deg + var(--sun-x, -.5) * 36deg),
+            #fff 2%, #ffffff33 18%, #ffffff08 35%, #ffffff42 53%, #ffffff08 71%, #ffffffd9 98%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.glass::after {
+    background: radial-gradient(110px 70px at var(--light-x, 50%) var(--light-y, 50%),
+        rgba(255, 255, 255, var(--glint)), transparent);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .2),
+        inset 0 -1px 1px rgba(255,255,255,.1),
+        inset 0 -4px 9px -3px rgba(37, 42, 58, .23),
+        inset calc(var(--sun-x, -.5) * -3px) 3px 4px -3px rgba(255,255,255,.54);
+}
+.glass__lens {
+    overflow: hidden;
+    z-index: -2;
+    // WebKit otherwise offsets the SVG filter region by the page position.
+    contain: paint;
+    transform: translateZ(0);
+}
+.glass:not(.has-lens) .glass__lens { visibility: hidden; }
+.glass__lens canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.glass__lens::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(248, 250, 255, var(--tint));
+}
+.is-dark .glass__lens::after {
+    background: linear-gradient(rgba(192,208,233,.16), rgba(178,195,215,.09)), rgba(6,11,20,var(--tint));
+}
+.glass.has-lens {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+.header {
+    --size: 3.625rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+.header__bar, .scene-button {
+    border-radius: 999px;
+    box-sizing: border-box;
+    transition: --glint .26s, transform .38s $settle, box-shadow .25s;
+}
+.header__bar {
+    display: flex;
+    flex: 1;
+    justify-content: space-between;
+    align-items: center;
+    min-height: var(--size);
+    padding: 6px 7px 6px 1.5rem;
+}
+.header__title {
+    font: 650 1.375rem/1.2 $controls-font;
+    letter-spacing: -.025em;
+    word-spacing: .045em;
+    margin: 0;
+}
+.header a, .menu-button, .scene-button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+}
+.header a, .menu-button {
+    border-radius: 999px;
+    transition: transform .32s $settle, background-color .18s, color .18s;
+}
+.menu-button, .scene-panel button, .zen-dock button {
+    border: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-shadow: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.header .scene-button {
+    flex: none;
+    width: var(--size);
+    height: var(--size);
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+}
+@media (scripting: enabled) {
+    .header .scene-button[hidden] { display: inline-flex !important; visibility: hidden; }
+}
+.menu-button {
+    padding: 0 .875rem;
+    background: transparent;
+}
+.menu-button svg { transition: transform .32s $settle; }
+.menu-button:has(+ :popover-open) svg { transform: rotate(180deg); }
+.menu-button:has(+ :popover-open), .menu-button:active { background: var(--wash); }
+
+.site-links:not([popover]) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: .96875rem;
+}
+.site-links a { padding: 0 clamp(.75rem, 1.9vw, 1.15rem); }
+.site-links a svg { opacity: .75; }
+.site-links a[aria-current] { font-weight: 650; }
+.site-links:not(.is-ready) a[aria-current] { background: var(--selected); }
+.site-links:not([popover])::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 0 auto 0 0;
+    width: var(--width, 0px);
+    translate: var(--x, 0px);
+    scale: var(--scale, .88);
+    opacity: var(--visible, 0);
+    border-radius: 999px;
+    background: var(--selected);
+}
+.site-links.is-ready::before { transition: scale .26s $settle, opacity .14s; }
+.site-links.is-sliding::before {
+    transition: translate .38s $settle, width .32s ease-out, scale .26s $settle, opacity .14s;
+}
+.site-links:active::before { scale: 1.04 1.06; }
+@media (hover: hover) {
+    .header__bar:hover, .scene-button:hover { --glint: .16; }
+    .scene-button:hover { transform: scale(1.045); }
+    .header__title a:hover { transform: scale(1.025); }
+    .menu-button:hover, .site-links:not(.is-ready) a:hover { background: var(--wash); }
+}
+.header__bar:active, .scene-button:active { --glint: .34; transition: --glint .06s, transform .12s; }
+.is-dark:active { --glint: .2; }
+.header a:active, .header button:active { transform: scale(.94); transition-duration: .1s; }
+.header__bar:has(a:active, button:active) { transform: scale(1.009, 1.035); transition-duration: .14s; }
+.header :focus-visible, .glass button:focus-visible {
+    outline-offset: -3px;
+    border-radius: 999px;
+}
+.header__title a:focus-visible { outline-offset: 3px; }
+
+@media (max-width: 599px) {
+    .header { --size: 3.25rem; gap: 8px; margin-bottom: 16px; }
+    .header__bar { flex-wrap: wrap; padding: 4px 4px 4px 1.25rem; }
+    .header__title { font-size: 1.2rem; }
+    // When popovers or JavaScript are unavailable keep every link visible.
+    .header__bar:has(.menu-button[hidden]) {
+        border-radius: 26px;
+        padding-inline: 1rem;
+    }
+    .header__bar:has(.menu-button[hidden]) nav { width: 100%; }
+    .site-links:not([popover]) { flex-wrap: wrap; }
+    .site-links:not([popover]) a { padding: 0 3px; font-size: .875rem; }
+}
+
+// The popover originates at the actual control, including when the menu
+// must shift sideways or upwards to fit the viewport.
+.scene-panel, .site-links[popover] {
+    // Underlying print must stay quiet even when WebKit omits backdrop
+    // blur. Concentrate the tint under the labels, leaving the rim clear.
+    --surface: linear-gradient(rgba(249,249,250,.65), rgba(249,249,250,.98) 12px,
+        rgba(249,249,250,.98) calc(100% - 7px), rgba(249,249,250,.77));
+    position: fixed;
+    inset: auto;
+    box-sizing: border-box;
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    padding: 8px;
+    border: 0;
+    box-shadow: 0 18px 48px -10px rgba(14, 21, 35, .28), 0 2px 9px rgba(17, 24, 39, .12);
+    -webkit-backdrop-filter: blur(26px) saturate(165%);
+    backdrop-filter: blur(26px) saturate(165%);
+    transition: transform .2s ease-in, opacity .17s, border-radius .2s,
+        display .2s allow-discrete, overlay .2s allow-discrete;
+    opacity: 0;
+    border-radius: 50%;
+    transform: var(--from-button, none);
+    pointer-events: none;
+}
+.glass:popover-open {
+    opacity: 1;
+    transform: translateZ(0);
+    border-radius: 27px;
+    pointer-events: auto;
+    transition: none;
+}
+.site-links[popover] { width: 14rem; }
+.site-links[popover] a {
+    display: flex;
+    border-radius: 20px;
+    justify-content: space-between;
+    min-height: 46px;
+}
+.site-links[popover] a[aria-current]::after { content: "✓"; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .scene-panel, .site-links[popover] { --surface: #f8f9fb; }
+}
+
+.scene-panel { width: 23rem; padding: 16px 12px 10px; }
+.scene-panel button, .zen-dock button {
+    min-height: 44px;
+    border-radius: 22px;
+    padding: 0 6px;
+    background: transparent;
+}
+.scene-panel__label {
+    font-size: .875rem;
+    font-weight: 600;
+    margin: 0 8px 6px;
+    color: #494b53;
+}
+.scene-options {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    font-size: .875rem;
+}
+.scene-options + .scene-panel__label { margin-top: 16px; }
+.glass .scene-options [aria-pressed="true"] {
+    background-color: var(--selected);
+    font-weight: 650;
+}
+.scene-panel [data-scene] {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 6px;
+    padding: 8px 1px;
+    font-size: .8125rem;
+    border-radius: 17px;
+}
+.sky-sample {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 63% 54%, #fff4ce 0 12%, transparent 14%),
+        linear-gradient(var(--sky, #508ac6), var(--horizon, #bddafa) 62%, #5c8ca8 63%, #2f6582);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
+}
+[data-scene="auto"] .sky-sample { background: linear-gradient(100deg,#232946 50%,#f9fafc 51%); }
+[data-scene="dawn"] .sky-sample { --sky: #998ebf; --horizon: #f5bbab; }
+[data-scene="golden"] .sky-sample { --sky: #ef9756; --horizon: #ffda89; }
+[data-scene="dusk"] .sky-sample { --sky: #564777; --horizon: #dd8a67; }
+[data-scene="night"] .sky-sample { --sky: #10142b; --horizon: #3f5487; }
+.scene-panel__row {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(0, 0, 0, .12);
+    font-size: .9375rem;
+}
+.glass [data-sound], .glass [data-zen] {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+}
+[data-sound]::after {
+    content: "";
+    width: 34px;
+    height: 21px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 10.5px 50%, white 8px, transparent 9px) rgba(104, 111, 124, .38);
+}
+[data-sound][aria-pressed="true"]::after {
+    background: radial-gradient(circle at 23.5px 50%, white 8px, transparent 9px) #198754;
+}
+@media (hover: hover) {
+    .scene-panel button:hover, .zen-dock button:hover { background-color: var(--wash); }
+}
+@media (max-width: 365px) {
+    .scene-options { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+    .scene-panel__row { justify-content: center; }
+}
+
+// Zen mode reveals the beach. The dock recedes when idle.
+.header, .sheet {
+    transition: opacity .55s ease, transform .7s cubic-bezier(.3, .6, .2, 1), visibility 0s;
+}
+html.zen { overflow: hidden; }
+html.zen .header, html.zen .sheet {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition-delay: 0s, 0s, .7s;
+}
+html.zen .header { transform: translateY(-24px); }
+html.zen .sheet { transform: translateY(48px) scale(.98); }
+.zen-dock {
+    position: fixed;
+    z-index: 10;
+    left: 50%;
+    bottom: max(1.5rem, env(safe-area-inset-bottom));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 12px;
+    box-sizing: border-box;
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    padding: $space-sm;
+    border-radius: 30px;
+    font-size: .9375rem;
+    visibility: hidden;
+    opacity: 0;
+    transform: translate(-50%, 12px);
+    transition: opacity .5s ease, transform .5s ease, visibility 0s linear .5s;
+}
+.zen-dock:focus { outline: none; }
+.zen-dock button { padding-inline: 12px; }
+html.zen .zen-dock {
+    visibility: visible;
+    opacity: 1;
+    transform: translate(-50%, 0);
+    transition-delay: .4s, .4s, 0s;
+}
+html.zen-idle .zen-dock {
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 6px);
+    transition-delay: 0s;
+    transition-duration: 1.2s;
+}
+html.zen-idle, html.zen-idle * { cursor: none; }
+@media (max-width: 500px) {
+    .zen-dock .scene-options { width: 100%; }
+    .zen-dock button { padding-inline: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .header, .sheet, .glass, .glass:popover-open, .site-links[popover], .header a, .header button,
+    .menu-button svg, .site-links.is-ready::before, html.zen .header, html.zen .sheet,
+    html.zen .zen-dock, html.zen-idle .zen-dock { transition: none; }
+    .header .header__bar, .header a, .header button, html.zen .header, html.zen .sheet,
+    .glass:popover-open { transform: none !important; }
+    .zen-dock, html.zen .zen-dock, html.zen-idle .zen-dock { transform: translateX(-50%); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    .glass, .glass.has-lens {
+        --wash: rgba(0, 0, 0, .09);
+        --selected: rgba(0, 0, 0, .16);
+        color: #000;
+        text-shadow: none;
+        background: #f8f9fb;
+        box-shadow: 0 0 0 1px currentColor;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+    .glass::before, .glass::after, .glass__lens { display: none; }
+    .site-links a[aria-current], .glass button[aria-pressed="true"] { text-decoration: underline; }
+}

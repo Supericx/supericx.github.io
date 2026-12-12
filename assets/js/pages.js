@@ -7,21 +7,36 @@ import { trackReading } from './reading.js?v={{ site.time | date: "%s" }}';
 let sheet = document.querySelector('.wrapper > .sheet');
 let page = new URL(location.href);
 let request;
-const positions = new Map();
+// A reload keeps the history entries but loses this document's map. Carry
+// the offsets across that reload without affecting fresh visits to the URL.
+const visitId = history.state?.paperVisit ?? performance.timeOrigin;
+const storageKey = 'paper-scroll-' + visitId;
+let positions = new Map();
+try {
+    const saved = sessionStorage.getItem(storageKey);
+    if (saved) {
+        positions = new Map(JSON.parse(saved));
+        sessionStorage.removeItem(storageKey);
+    }
+} catch { /* In-memory history still works when storage is unavailable. */ }
+
 let entry = history.state?.paperEntry || 0;
-history.replaceState({ ...history.state, paperEntry: entry }, '');
+history.replaceState({ ...history.state, paperVisit: visitId, paperEntry: entry }, '');
 history.scrollRestoration = 'manual';
+if (positions.has(entry)) restoreScroll();
 trackReading(sheet);
 
 // Native fragment jumps create their own entries. Label those in place so
 // Back after using the bookmark can restore the original reading position.
 function changeEntry(url, target, nativeJump = false) {
     positions.set(entry, scrollY);
+    document.querySelector('.share-dialog[open]')?.close();
     if (target === undefined) {
         target = entry + 1;
         positions.delete(target);
-        if (nativeJump) history.replaceState({ ...history.state, paperEntry: target }, '');
-        else history.pushState({ paperEntry: target }, '', url);
+        const state = { paperVisit: visitId, paperEntry: target };
+        if (nativeJump) history.replaceState({ ...history.state, ...state }, '');
+        else history.pushState(state, '', url);
     }
     entry = target;
     page = url;
@@ -55,8 +70,6 @@ function updateHead(doc) {
 function display(doc, url, target) {
     const next = doc.querySelector('.wrapper > .sheet');
     changeEntry(url, target);
-    const dialog = document.querySelector('.share-dialog[open]');
-    if (dialog) dialog.close();
     sheet.replaceWith(next);
     sheet = next;
     updateHead(doc);
@@ -118,4 +131,8 @@ addEventListener('popstate', event => {
 });
 addEventListener('pagehide', () => {
     if (request) request.abort();
+    positions.set(entry, scrollY);
+    try {
+        sessionStorage.setItem(storageKey, JSON.stringify([...positions]));
+    } catch { /* Storage can be disabled or full. */ }
 });

@@ -1,27 +1,37 @@
 <header class="header">
-    {%- if page.url == "/" %}
-    <h1 class="header__title"><a href="/" aria-current="page">{{ site.name }}</a></h1>
-    {%- else %}
-    <p class="header__title"><a href="/">{{ site.name }}</a></p>
-    {%- endif %}
-    <nav aria-label="Main navigation">
-        <ul>
-            {%- for item in site.data.navigation %}
-            {%- if item.url == page.url %}
-            <li><a href="{{ item.url }}" aria-current="page">{{ item.title }}</a></li>
-            {%- elsif item.section and item.section == page.layout %}
-            <li><a href="{{ item.url }}" aria-current="true">{{ item.title }}</a></li>
-            {%- else %}
-            <li><a href="{{ item.url }}">{{ item.title }}</a></li>
-            {%- endif %}
-            {%- endfor %}
-            <li class="scene-button-item" hidden>
-                <button type="button" class="scene-button" popovertarget="scene-panel" aria-label="Scene, sound and zen mode">
-                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-                        <path d="M6.5 15a5.5 5.5 0 0 1 11 0M3 15h18M7.5 19h9M12 4.5v2.2M5.3 7.8l1.5 1.5M18.7 7.8l-1.5 1.5"/>
+    <div class="header__bar glass">
+        {%- if page.url == "/" %}
+        <h1 class="header__title"><a href="/" aria-current="page">{{ site.name }}</a></h1>
+        {%- else %}
+        <p class="header__title"><a href="/">{{ site.name }}</a></p>
+        {%- endif %}
+        <nav aria-label="Main navigation">
+            <button class="menu-button" type="button" popovertarget="site-links" hidden>
+                <span>Menu</span>
+                <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m3.5 6 4.5 4.5L12.5 6"/>
+                </svg>
+            </button>
+            <ul id="site-links" class="site-links">
+                {%- for item in site.data.navigation %}
+                <li><a href="{{ item.url }}"
+                    {%- if item.url == page.url %} aria-current="page"
+                    {%- elsif item.section and item.section == page.layout %} aria-current="true"
+                    {%- endif %}>{{ item.title | capitalize }}
+                    {%- if item.url contains 'mailto:' %}
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3.5 12.5 12 4M4.5 4H12v7.5"/>
                     </svg>
-                </button>
-            </li>
-        </ul>
-    </nav>
+                    {%- endif -%}
+                </a></li>
+                {%- endfor %}
+            </ul>
+        </nav>
+    </div>
+    <button type="button" class="scene-button glass" popovertarget="scene-panel" aria-label="Scene, sound and zen mode" title="Scene, sound and zen mode" hidden>
+        <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 17h23M6 20.5h16M10.5 24h7"/>
+            <path d="M7.5 17a6.5 6.5 0 0 1 13 0M14 3v3M4.4 7.4l2.1 2.1M23.6 7.4l-2.1 2.1"/>
+        </svg>
+    </button>
 </header>
