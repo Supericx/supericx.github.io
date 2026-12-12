@@ -78,20 +78,30 @@ function remembered(key, choices, param) {
     return 'auto';
 }
 
+// Drawn in software (no GPU, a GPU the browser won't use, or a headless
+// browser) the beach would freeze the page, so the gradient stays instead.
+function hasGPU() {
+    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+    if (!gl) return false;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return !/swiftshader|llvmpipe|software/i.test(name);
+}
+
 // ---------------------------------------------------------------- start
 
 function start() {
     const canvas = document.querySelector('.scene');
     if (!canvas) return;
 
-    // Without a GPU (WebGL drawn in software) the beach would freeze the
-    // page, so the gradient stays instead.
+    if (!hasGPU()) {
+        console.warn('Beach background disabled: WebGL 2 is unavailable or drawn in software.');
+        return;
+    }
     let renderer;
     try {
-        renderer = new THREE.WebGLRenderer({
-            canvas, antialias: false, alpha: false, depth: false, stencil: false,
-            failIfMajorPerformanceCaveat: true
-        });
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false });
     } catch (error) {
         console.warn('Beach background disabled:', error.message);
         return;
