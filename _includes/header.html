@@ -5,9 +5,14 @@
         {%- else %}
         <p class="header__title"><a href="/">{{ site.name }}</a></p>
         {%- endif %}
+        {%- comment %} The phone menu's button names the current page (controls.js keeps it up to date). {% endcomment %}
+        {%- assign menu_label = "Menu" %}
+        {%- for item in site.data.navigation %}
+        {%- if item.url == page.url or item.section and item.section == page.layout %}{% assign menu_label = item.title | capitalize %}{% endif %}
+        {%- endfor %}
         <nav aria-label="Main navigation">
             <button class="menu-button" type="button" popovertarget="site-links" hidden>
-                <span>Menu</span>
+                <span>{{ menu_label }}</span>
                 <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="m3.5 6 4.5 4.5L12.5 6"/>
                 </svg>

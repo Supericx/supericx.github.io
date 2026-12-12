@@ -1,0 +1,33 @@
+# Builds the site as GitHub Pages does and runs the browser tests
+# (_tests/*.cjs) against it, on every push and pull request.
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Serve the site
+        run: |
+          bundle exec jekyll serve --detach
+          timeout 60 sh -c 'until curl -sf http://127.0.0.1:4000/ > /dev/null; do sleep 1; done'
+
+      # The tests drive the runner's installed Chrome.
+      - run: npm install
+      - run: npm test

@@ -14,8 +14,9 @@ const AudioContextClass = window.AudioContext || window.webkitAudioContext;
 if (AudioContextClass) setUp();
 
 function setUp() {
-    // Centreline schedule shared with arrival(), waveSize() and swashAt()
-    // in assets/js/beach/glsl.js. Times and distances are seconds and metres.
+    // Centreline schedule shared with arrival(), waveSize() and swashAt() in
+    // assets/js/beach/glsl/surf.js, and hash() in glsl/common.js. Times and
+    // distances are seconds and metres.
     const PERIOD = 9;
     const SPEED = 3;
     const SET_ANGLE = 2 * Math.PI / 400;

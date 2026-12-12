@@ -11,7 +11,8 @@
  * under gravity. The scene depth hides it when it hits the water again.
  */
 import * as THREE from 'three';
-import { COMMON, SURF } from './glsl.js?v={{ site.time | date: "%s" }}';
+import { COMMON } from './glsl/common.js?v={{ site.time | date: "%s" }}';
+import { SURF } from './glsl/surf.js?v={{ site.time | date: "%s" }}';
 import { TO_SCENE } from './util.js?v={{ site.time | date: "%s" }}';
 
 const COUNT = 24000;

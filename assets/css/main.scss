@@ -56,8 +56,12 @@
 // ===================
 
 html {
-    // Shown until the scene's first frame, and kept when WebGL is unavailable.
-    background: linear-gradient(#7da6d8 0%, #c9dbe8 42%, #5b9fb0 44%, #a9cfcf 62%, #d9c9a8 72%, #cbb38c 100%) fixed;
+    // Shown until the scene's first frame: the last frame the beach kept
+    // (--still, set in default.html's head), else a sky for the time of day.
+    // The gradient stays when WebGL is unavailable.
+    background:
+        var(--still, none) center / cover no-repeat fixed,
+        linear-gradient(#7da6d8 0%, #c9dbe8 42%, #5b9fb0 44%, #a9cfcf 62%, #d9c9a8 72%, #cbb38c 100%) fixed;
     // Keep content aligned when switching between short and long pages.
     scrollbar-gutter: stable;
 }
@@ -163,10 +167,14 @@ a:focus-visible, button:focus-visible {
     width: 100%;
     height: 100%;
 }
-// Hidden while its shaders compile on the first page of a visit, then
-// fades in.
+html.after-dark {
+    background-image: linear-gradient(#111729 0%, #182033 30%, #112139 42%, #0c1a2f 50%, #152132 60%, #0e1726 72%, #060b11 100%);
+}
+
+// Hidden while its shaders compile on the first page of a visit; fades in
+// over the still or the gradient on every page load.
 .scene.is-compiling { opacity: 0; }
-.scene.is-arriving { animation: scene-in 1.2s ease both; }
+.scene.is-arriving { animation: scene-in 0.6s ease both; }
 @keyframes scene-in {
     from { opacity: 0; }
     to { opacity: 1; }

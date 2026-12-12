@@ -108,6 +108,14 @@
     // Without popovers or scripting every link stays in the bar.
     .site-links:not([popover]) { flex-wrap: wrap; }
     .site-links:not([popover]) a { padding: 0 0.4rem; }
+    // With both, controls.js folds them into a menu. Start folded, so the
+    // page doesn't jump when the script runs.
+    @media (scripting: enabled) {
+        @supports #{"selector(:popover-open)"} {  // (interpolated: older Sass cannot read selector())
+            .site-links:not([popover]) { display: none; }
+            .header .menu-button[hidden] { display: inline-flex !important; }
+        }
+    }
 }
 
 // ---- menus that open from the header

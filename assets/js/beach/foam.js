@@ -10,7 +10,8 @@
  * displacement (x,z), outgoing speed and the churn where waves meet.
  */
 import * as THREE from 'three';
-import { COMMON, SURF } from './glsl.js?v={{ site.time | date: "%s" }}';
+import { COMMON } from './glsl/common.js?v={{ site.time | date: "%s" }}';
+import { SURF } from './glsl/surf.js?v={{ site.time | date: "%s" }}';
 import { RAW_VERTEX, fullScreenPass, hdrTarget } from './util.js?v={{ site.time | date: "%s" }}';
 
 // Logarithmic distance and a wider spacing at the sides keep individual

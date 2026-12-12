@@ -11,7 +11,10 @@
  * wave and the camera passes know how far away everything is.
  */
 import * as THREE from 'three';
-import { COMMON, SKY, SURF, SHADING } from './glsl.js?v={{ site.time | date: "%s" }}';
+import { COMMON } from './glsl/common.js?v={{ site.time | date: "%s" }}';
+import { SKY } from './glsl/sky.js?v={{ site.time | date: "%s" }}';
+import { SURF } from './glsl/surf.js?v={{ site.time | date: "%s" }}';
+import { SHADING } from './glsl/shading.js?v={{ site.time | date: "%s" }}';
 import { VERTEX, TO_SCENE } from './util.js?v={{ site.time | date: "%s" }}';
 
 const HEADER = /* glsl */ `

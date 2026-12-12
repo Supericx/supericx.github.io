@@ -12,7 +12,7 @@
  * which would otherwise average thin, fast streaks away.
  */
 import * as THREE from 'three';
-import { COMMON } from './glsl.js?v={{ site.time | date: "%s" }}';
+import { COMMON } from './glsl/common.js?v={{ site.time | date: "%s" }}';
 import { TO_SCENE } from './util.js?v={{ site.time | date: "%s" }}';
 
 const COUNT = 12000;

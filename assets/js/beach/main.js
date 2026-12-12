@@ -25,7 +25,8 @@
  *   per day; ?weather= forces one). It reaches the page through
  *   --paper-light, --paper-shadow-x and --sun-x.
  * - Time follows the wall clock, so the sea carries on seamlessly from page
- *   to page; the scene fades in only on the first page of a visit.
+ *   to page. On a page load the scene fades in over a small copy of the
+ *   last frame (keepStill), so a reload doesn't flash the gradient.
  * - The camera turns slightly with the pointer and tilts down as the page
  *   scrolls (not in zen mode). Its angle carries over to the next page.
  * - It caps at 30 fps, lowers its resolution on slow devices, pauses in
@@ -128,7 +129,7 @@ function start() {
     // The camera: on the sand at eye height, looking out to sea (-z in the
     // three.js scene), its vertical field of view matching a focal length of
     // 1.5 screen heights. main.js turns it with the pointer and the scroll.
-    const PITCH = 0.03;                    // as in glsl.js: slightly down
+    const PITCH = 0.03;                    // as in glsl/common.js: slightly down
     const FOCAL = 1.5;                     // focal length, in screen heights
     const camera = new THREE.PerspectiveCamera(2 * Math.atan(0.5 / 1.5) * 180 / Math.PI, 1, 0.1, 70000);
     camera.position.set(0, 1.7, 0);
@@ -206,15 +207,22 @@ function start() {
         return weather;
     }
 
+    // The light the scene casts on the page, as variables on <html>.
+    let pageLight = {};
+
     function applyScene() {
         shown = currentScene();
         shownWeather = currentWeather();
         const scene = weathered(shown, shownWeather);
-        const root = document.documentElement.style;
-        root.setProperty('--paper-light', paperLight(scene));
-        root.setProperty('--color-muted', mutedInk(scene));
-        root.setProperty('--paper-shadow-x', paperShadowX(scene) + 'px');
-        root.setProperty('--sun-x', sunSide(scene).toFixed(2));
+        pageLight = {
+            '--paper-light': paperLight(scene),
+            '--color-muted': mutedInk(scene),
+            '--paper-shadow-x': paperShadowX(scene) + 'px',
+            '--sun-x': sunSide(scene).toFixed(2)
+        };
+        for (const [name, value] of Object.entries(pageLight)) {
+            document.documentElement.style.setProperty(name, value);
+        }
 
         const sunDir = sunDirection(scene);
         uniforms.uSunDir.value.fromArray(sunDir);
@@ -463,9 +471,38 @@ function start() {
         applyScene();
         draw(false, 0);
         canvas.classList.remove('is-compiling');
-        if (firstVisit) canvas.classList.add('is-arriving');
+        canvas.classList.add('is-arriving');
         if (!reduceMotion.matches) startLoop();
     }
+
+    // Keep a small copy of the last frame and the light on the page. The
+    // next page load shows them (default.html) until the beach draws again,
+    // so a reload doesn't flash the plain gradient and a daylit page.
+    const STILL_WIDTH = 128;
+    function keepStill() {
+        if (!started || contextLost) return;
+        draw(false, 0);                  // the canvas is blank once shown, so draw it again to copy it
+        const still = document.createElement('canvas');
+        still.width = STILL_WIDTH;
+        still.height = Math.round(STILL_WIDTH * canvas.height / canvas.width);
+        const context = still.getContext('2d');
+        // Softened, since it is shown enlarged, and drawn past the edges so
+        // the blur doesn't fade them.
+        context.imageSmoothingQuality = 'high';
+        context.filter = 'blur(1px)';
+        context.drawImage(canvas, -3, -3, still.width + 6, still.height + 6);
+        try {
+            localStorage.setItem('beach-still', JSON.stringify({
+                at: Date.now(),
+                image: still.toDataURL('image/png'),  // a JPEG's blocks show when enlarged
+                light: pageLight
+            }));
+        } catch { /* storage unavailable or full */ }
+    }
+    window.addEventListener('pagehide', keepStill);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) keepStill();
+    });
 
     window.addEventListener('resize', () => {
         resize();
@@ -575,9 +612,9 @@ function start() {
     resize();
 
     // On the first page of a visit, compile the shaders in the background
-    // (the gradient shows meanwhile) so the page never freezes; later pages
-    // find them in the browser's cache and start at once, which keeps the
-    // sea seamless from page to page.
+    // (the last frame or the gradient shows meanwhile) so the page never
+    // freezes; later page loads find them in the browser's cache and start
+    // at once.
     if (firstVisit && renderer.compileAsync) {
         canvas.classList.add('is-compiling');
         const scenes = [world, weatherLayer, foam.scene].concat(post.scenes);
