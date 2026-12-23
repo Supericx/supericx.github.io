@@ -76,7 +76,7 @@ export function fullScreenPass(renderer, material, geometry = fullScreenTriangle
     return {
         material,
         scene,                    // for compiling its shader ahead of time
-        render: function (target) {
+        render(target) {
             renderer.setRenderTarget(target);
             renderer.render(scene, camera);
         }

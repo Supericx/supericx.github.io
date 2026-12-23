@@ -1,30 +1,16 @@
 ---
-# A Jekyll page, so default.html can list it for preloading.
+# Jekyll stamps the build into the imports below, so a browser never
+# mixes modules from two versions of the site.
 ---
 // The surf: one clock for every wave, its shape, its foam and the swash.
-export const SURF = /* glsl */ `
+import { WAVE_CLOCK } from '../waves.js?v={{ site.time | date: "%s" }}';
+
+export const SURF = WAVE_CLOCK + /* glsl */ `
 // ---------------------------------------------------------------- surf
 //
 // Arrival times are indexed by wave, so a page change or a still frame
 // can reconstruct exactly the same surf without replaying the previous set.
-// The harmonics wrap after 400 waves (one hour). Keep the centreline
-// times, sizes and speed in step with surf-sound.js.
-const float SURF_PERIOD = 9.0;         // mean interval, seconds
-const float SURF_SPEED = 3.0;          // metres per second
-const float SET_ANGLE = 2.0 * PI / 400.0;
-
-float waveSize(float n) {
-    // Short crests ride in longer groups. Some sets fade to a gentle
-    // surge with too little energy to throw a lip.
-    float a = SET_ANGLE * n;
-    float group = 0.68 * sin(47.0 * a + 2.1) + 0.32 * sin(23.0 * a - 1.3);
-    float size = 1.0 + 0.25 * sin(61.0 * a + 0.65) + 0.16 * sin(149.0 * a + 0.4);
-    return size * mix(0.56, 1.0, smoothstep(-0.97, -0.09, group));
-}
-
-float breakPower(float size) {
-    return smoothstep(0.46, 0.91, size);
-}
+// waves.js has the timing and size of each wave straight ahead.
 
 // Fraction of the offshore speed retained when the front hits sand.
 float runupFactor(float size) {
@@ -34,12 +20,11 @@ float runupFactor(float size) {
 // Each swell approaches from a slightly different direction. Limit its
 // lateral shift so adjacent arrivals stay ordered even at the far edges.
 float arrival(float n, float x) {
-    float delay = 1.22 * sin(93.0 * SET_ANGLE * n) + 0.53 * sin(171.0 * SET_ANGLE * n);
     float bend = x * inversesqrt(1.0 + x * x / 256.0);
-    float seed = mod(n, 400.0);
-    float offset = 0.10 * x + 0.23 * bend * sin(67.0 * SET_ANGLE * n + 1.1)
+    float seed = mod(n, WAVE_CYCLE);
+    float offset = 0.10 * x + 0.23 * bend * sin(67.0 * WAVE_ANGLE * n + 1.1)
         + 1.45 * gnoise(vec2(x * 0.14, seed)) + 0.33 * gnoise(vec2(x * 0.56, seed + 7.0));
-    return n * SURF_PERIOD + delay - offset / SURF_SPEED;
+    return arrival(n) - offset / SURF_SPEED;
 }
 
 // Times relative to the passing front at p, in seconds. Arrivals move

@@ -36,6 +36,9 @@ exclude:
   - LICENSE
   - CLAUDE.md
   - package.json
+  - package-lock.json
+  - node_modules
+  - eslint.config.mjs
   - _tests
   - _posts/archive
   - assets/img/disk_info.png     # images used only by archived posts

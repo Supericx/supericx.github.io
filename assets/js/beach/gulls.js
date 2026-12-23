@@ -50,8 +50,8 @@ function bend(x, inner, outer) {
 // Both wings as one geometry: a top and an underside surface, posed.
 function wingPositions(inner, outer) {
     const out = [];
-    [1, -1].forEach((side) => {
-        [1, -1].forEach((face) => {                // top, underside
+    [1, -1].forEach(side => {
+        [1, -1].forEach(face => {                // top, underside
             for (let i = 0; i <= SEGMENTS; i++) {
                 const s = i / SEGMENTS;
                 const x = side * (SHOULDER + s * (SPAN - SHOULDER));
@@ -71,8 +71,8 @@ function wingGeometry() {
     const index = [];
     const rows = SEGMENTS + 1;
     let block = 0;
-    [1, -1].forEach((side) => {
-        [1, -1].forEach((face) => {
+    [1, -1].forEach(side => {
+        [1, -1].forEach(face => {
             for (let i = 0; i <= SEGMENTS; i++) {
                 const s = i / SEGMENTS;
                 // Grey on top, white beneath, black at the tips.
@@ -119,7 +119,7 @@ function bodyGeometry() {
     geometry.scale(0.055, 0.05, 0.22);
     const head = new THREE.SphereGeometry(0.045, 12, 8);
     head.translate(0, 0.02, 0.21);
-    return [geometry, head].map((g) => {
+    return [geometry, head].map(g => {
         const colors = [];
         const position = g.attributes.position;
         for (let i = 0; i < position.count; i++) {
@@ -147,7 +147,7 @@ export function createGulls() {
         const gull = new THREE.Group();
         const wingMesh = new THREE.Mesh(wings, material);
         gull.add(wingMesh, new THREE.Mesh(body[0], material), new THREE.Mesh(body[1], material));
-        gull.traverse((o) => { o.frustumCulled = false; });
+        gull.traverse(o => { o.frustumCulled = false; });
         group.add(gull);
         const radius = 6 + 10 * Math.random();
         gull.scale.setScalar(0.9 + 0.25 * Math.random());
@@ -173,8 +173,8 @@ export function createGulls() {
     return {
         object: group,
         // t: seconds; present: 0..1, how many gulls are about.
-        update: function (t, present) {
-            gulls.forEach((g) => {
+        update(t, present) {
+            gulls.forEach(g => {
                 g.object.visible = g.out < present;
                 if (!g.object.visible) return;
                 // Flying in a circle, bobbing gently.

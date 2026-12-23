@@ -26,7 +26,7 @@
  *   --paper-light, --paper-shadow-x and --sun-x.
  * - Time follows the wall clock, so the sea carries on seamlessly from page
  *   to page. On a page load the scene fades in over a small copy of the
- *   last frame (keepStill), so a reload doesn't flash the gradient.
+ *   last frame (still.js), so a reload doesn't flash the gradient.
  * - The camera turns slightly with the pointer and tilts down as the page
  *   scrolls (not in zen mode). Its angle carries over to the next page.
  * - What the paper hides isn't drawn (leaveOutPaper), which is half of a wide
@@ -42,16 +42,15 @@ import { createSpray } from './spray.js?v={{ site.time | date: "%s" }}';
 import { createGulls } from './gulls.js?v={{ site.time | date: "%s" }}';
 import { createPost } from './post.js?v={{ site.time | date: "%s" }}';
 import { createRain } from './rain.js?v={{ site.time | date: "%s" }}';
-import { hdrTarget, screenWithHole, toScene, lerp, lerp3, luma, smoothstep, halton, clock } from './util.js?v={{ site.time | date: "%s" }}';
+import { createStill } from './still.js?v={{ site.time | date: "%s" }}';
+import { createSetting } from './setting.js?v={{ site.time | date: "%s" }}';
+import { CAM_HEIGHT } from './glsl/common.js?v={{ site.time | date: "%s" }}';
+import { hdrTarget, screenWithHole, toScene, lerp3, luma, smoothstep, halton, clock } from './util.js?v={{ site.time | date: "%s" }}';
 import {
-    SCENES,
-    WEATHERS,
     CHOICES,
     WEATHER_CHOICES,
-    BLEND_MS,
-    blend,
-    sceneForHour,
-    weatherOfTheDay,
+    sceneFor,
+    weatherFor,
     weathered,
     sunDirection,
     paperLight,
@@ -68,16 +67,6 @@ function visitedBefore() {
     } catch {
         return false;
     }
-}
-
-function remembered(key, choices, param) {
-    const requested = new URLSearchParams(window.location.search).get(param);
-    if (choices.indexOf(requested) > 0) return requested;
-    try {
-        const saved = localStorage.getItem(key);
-        if (choices.indexOf(saved) >= 0) return saved;
-    } catch { /* storage unavailable */ }
-    return 'auto';
 }
 
 // Drawn in software (no GPU, a GPU the browser won't use, or a headless
@@ -112,7 +101,7 @@ function start() {
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     renderer.autoClear = false;
 
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
     // Uniforms shared by every pass that needs them.
     const uniforms = {
@@ -146,10 +135,10 @@ function start() {
     // The camera: on the sand at eye height, looking out to sea (-z in the
     // three.js scene), its vertical field of view matching a focal length of
     // 1.5 screen heights. main.js turns it with the pointer and the scroll.
-    const PITCH = 0.03;                    // as in glsl/common.js: slightly down
+    const PITCH = 0.03;                    // slightly down
     const FOCAL = 1.5;                     // focal length, in screen heights
-    const camera = new THREE.PerspectiveCamera(2 * Math.atan(0.5 / 1.5) * 180 / Math.PI, 1, 0.1, 70000);
-    camera.position.set(0, 1.7, 0);
+    const camera = new THREE.PerspectiveCamera(2 * Math.atan(0.5 / FOCAL) * 180 / Math.PI, 1, 0.1, 70000);
+    camera.position.set(0, CAM_HEIGHT, 0);
     camera.rotation.order = 'YXZ';
 
     const inView = screenWithHole();     // all but what the paper hides
@@ -178,153 +167,79 @@ function start() {
 
     // ---- light and weather
 
-    let choice = remembered('beach-scene', CHOICES, 'scene');
-    let weatherChoice = remembered('beach-weather', WEATHER_CHOICES, 'weather');
-    let shown = null;
-    let shownWeather = null;
-    let fading = null;                   // { from, start } while the light is changing
-    let weatherFading = null;
-
-    function chosenScene() {
-        if (SCENES[choice]) return SCENES[choice];
-        const now = new Date();
-        return sceneForHour(now.getHours() + now.getMinutes() / 60);
-    }
-
-    function chosenWeather() {
-        return WEATHERS[weatherChoice] || WEATHERS[weatherOfTheDay()];
-    }
-
-    function eased(fade) {
-        const k = Math.min(1, (performance.now() - fade.start) / BLEND_MS);
-        return { k, e: k * k * (3 - 2 * k) };
-    }
-
-    function currentScene() {
-        const target = chosenScene();
-        if (!fading) return target;
-        const f = eased(fading);
-        const scene = blend(fading.from, target, f.e);
-        if (f.k >= 1) fading = null;
-        return scene;
-    }
-
-    function currentWeather() {
-        const target = chosenWeather();
-        if (!weatherFading) return target;
-        const f = eased(weatherFading);
-        const from = weatherFading.from;
-        if (f.k >= 1) weatherFading = null;
-        const weather = {};
-        Object.keys(target).forEach((key) => {
-            weather[key] = lerp(from[key], target[key], f.e);
-        });
-        return weather;
-    }
+    const scene = createSetting('scene', CHOICES, sceneFor);
+    const weather = createSetting('weather', WEATHER_CHOICES, weatherFor);
+    const changing = () => scene.changing() || weather.changing();
 
     // The light the scene casts on the page, as variables on <html>.
     let pageLight = {};
+    const still = createStill(canvas, () => pageLight);
 
     function applyScene() {
-        shown = currentScene();
-        shownWeather = currentWeather();
-        const scene = weathered(shown, shownWeather);
+        const sceneNow = scene.now();
+        const weatherNow = weather.now();
+        const light = weathered(sceneNow, weatherNow);
         pageLight = {
-            '--paper-light': paperLight(scene),
-            '--color-muted': mutedInk(scene),
-            '--paper-shadow-x': paperShadowX(scene) + 'px',
-            '--sun-x': sunSide(scene).toFixed(2)
+            '--paper-light': paperLight(light),
+            '--color-muted': mutedInk(light),
+            '--paper-shadow-x': paperShadowX(light) + 'px',
+            '--sun-x': sunSide(light).toFixed(2)
         };
         for (const [name, value] of Object.entries(pageLight)) {
             document.documentElement.style.setProperty(name, value);
         }
 
-        const sunDir = sunDirection(scene);
+        const sunDir = sunDirection(light);
         uniforms.uSunDir.value.fromArray(sunDir);
-        uniforms.uSunCol.value.fromArray(scene.sun);
-        uniforms.uZenith.value.fromArray(scene.zenith);
-        uniforms.uHorizon.value.fromArray(scene.horizon);
-        uniforms.uStars.value = scene.stars;
-        uniforms.uCloud.value = shownWeather.cloud;
-        uniforms.uRain.value = shownWeather.rain;
-        uniforms.uFog.value = shownWeather.fog;
-        uniforms.uWind.value = shownWeather.wind;
+        uniforms.uSunCol.value.fromArray(light.sun);
+        uniforms.uZenith.value.fromArray(light.zenith);
+        uniforms.uHorizon.value.fromArray(light.horizon);
+        uniforms.uStars.value = light.stars;
+        uniforms.uCloud.value = weatherNow.cloud;
+        uniforms.uRain.value = weatherNow.rain;
+        uniforms.uFog.value = weatherNow.fog;
+        uniforms.uWind.value = weatherNow.wind;
 
         // The same light the scene shader uses on foam, for the spray and gulls.
-        const ambient = lerp3(scene.horizon, scene.zenith, 0.4).map((c) => { return c * 0.5; });
-        const onFoam = [0, 1, 2].map((i) => {
-            return ambient[i] * 1.6 + scene.sun[i] * (0.25 + 0.5 * Math.max(sunDir[1], 0));
-        });
-        const foamColor = lerp3([luma(onFoam), luma(onFoam), luma(onFoam)], onFoam, 0.35).map((c) => { return c * 1.4; });
+        const ambient = lerp3(light.horizon, light.zenith, 0.4).map(c => c * 0.5);
+        const onFoam = [0, 1, 2].map(i => ambient[i] * 1.6 + light.sun[i] * (0.25 + 0.5 * Math.max(sunDir[1], 0)));
+        const foamColor = lerp3([luma(onFoam), luma(onFoam), luma(onFoam)], onFoam, 0.35).map(c => c * 1.4);
         uniforms.uLight.value.fromArray(foamColor).multiplyScalar(0.85);
         uniforms.uAmbient.value.fromArray(ambient);
-        const horizonGrey = luma(scene.horizon);
-        uniforms.uFogColor.value.fromArray(lerp3(scene.horizon, [horizonGrey, horizonGrey, horizonGrey], 0.5)).multiplyScalar(0.95);
+        const horizonGrey = luma(light.horizon);
+        uniforms.uFogColor.value.fromArray(lerp3(light.horizon, [horizonGrey, horizonGrey, horizonGrey], 0.5)).multiplyScalar(0.95);
         // Gulls are out by day, fewer in rain and fog.
-        gullsAbout = smoothstep(0.2, 0.8, luma(shown.sun)) * (1 - 0.7 * shownWeather.rain) * (1 - 0.5 * shownWeather.fog);
+        gullsAbout = smoothstep(0.2, 0.8, luma(sceneNow.sun)) * (1 - 0.7 * weatherNow.rain) * (1 - 0.5 * weatherNow.fog);
 
         // The gulls' light and fog, matching the shader's.
-        sun.color.setRGB(scene.sun[0], scene.sun[1], scene.sun[2]);
+        sun.color.setRGB(light.sun[0], light.sun[1], light.sun[2]);
         sun.intensity = Math.PI * smoothstep(-0.03, 0.04, sunDir[1]);
         toScene(sunDir[0], sunDir[1], sunDir[2], sun.position).multiplyScalar(100);
         skyLight.color.setRGB(ambient[0] * 1.3, ambient[1] * 1.3, ambient[2] * 1.3);
-        const bounce = [0, 1, 2].map((i) => { return ambient[i] * 0.7 + scene.sun[i] * 0.12 * Math.max(sunDir[1], 0); });
+        const bounce = [0, 1, 2].map(i => ambient[i] * 0.7 + light.sun[i] * 0.12 * Math.max(sunDir[1], 0));
         skyLight.groundColor.setRGB(bounce[0], bounce[1], bounce[2]);
         const fogColor = uniforms.uFogColor.value;
         world.fog.color.setRGB(fogColor.x, fogColor.y, fogColor.z);
         // three.js's fog falls off as exp(-(density * d)^2); this matches the
         // shader's exp(-k * d) at about 40 m, where the gulls fly.
-        const k = shownWeather.fog * 0.03 + shownWeather.rain * 0.006 + 0.0006;
+        const k = weatherNow.fog * 0.03 + weatherNow.rain * 0.006 + 0.0006;
         world.fog.density = Math.sqrt(k / 40);
     }
 
-    function setScene(name) {
-        if (CHOICES.indexOf(name) < 0 || name === choice) return;
-        choice = name;
-        try {
-            localStorage.setItem('beach-scene', name);
-        } catch { /* storage unavailable */ }
-        // A ?scene= in the address would override the choice on reload.
-        const url = new URL(window.location.href);
-        if (url.searchParams.has('scene')) {
-            url.searchParams.delete('scene');
-            history.replaceState(history.state, '', url);
-        }
-        fading = reduceMotion.matches ? null : { from: shown, start: performance.now() };
+    function choose(setting, name) {
+        if (!setting.choose(name, !reduceMotion.matches)) return;
         applyScene();
         if (reduceMotion.matches) draw(false, 0);
-        document.dispatchEvent(new CustomEvent('beach:scene', { detail: name }));
-    }
-
-    function setWeather(name) {
-        if (WEATHER_CHOICES.indexOf(name) < 0 || name === weatherChoice) return;
-        weatherChoice = name;
-        try {
-            localStorage.setItem('beach-weather', name);
-        } catch { /* storage unavailable */ }
-        const url = new URL(window.location.href);
-        if (url.searchParams.has('weather')) {
-            url.searchParams.delete('weather');
-            history.replaceState(history.state, '', url);
-        }
-        weatherFading = reduceMotion.matches ? null : { from: shownWeather, start: performance.now() };
-        applyScene();
-        if (reduceMotion.matches) draw(false, 0);
-        document.dispatchEvent(new CustomEvent('beach:weather', { detail: name }));
     }
 
     window.Beach = {
-        choices: CHOICES,
-        scene: function () { return choice; },
-        setScene,
-        weathers: WEATHER_CHOICES,
-        weather: function () { return weatherChoice; },
-        setWeather,
+        scene: scene.choice,
+        setScene: name => choose(scene, name),
+        weather: weather.choice,
+        setWeather: name => choose(weather, name),
         // How hard it is raining right now, 0..1, for the sound.
-        rain: function () { return shownWeather ? shownWeather.rain : 0; }
+        rain: () => uniforms.uRain.value
     };
-
-    // ---- drawing
 
     // ---- quality
 
@@ -344,7 +259,7 @@ function start() {
             const saved = sessionStorage.getItem('beach-quality');
             if (QUALITY[saved]) return saved;
         } catch { /* storage unavailable */ }
-        const touch = window.matchMedia('(pointer: coarse)').matches;
+        const touch = matchMedia('(pointer: coarse)').matches;
         const cores = navigator.hardwareConcurrency || 4;
         const memory = navigator.deviceMemory || 4;
         if (touch) return cores <= 4 || memory <= 3 ? 'low' : 'medium';
@@ -394,10 +309,10 @@ function start() {
     // the still would flash through it until the next frame.
     function resize() {
         resized = false;
-        const dpr = window.devicePixelRatio || 1;
-        const scale = Math.min(resolution * dpr, MAX_SCALE, MAX_WIDTH / window.innerWidth);
-        const width = Math.max(1, Math.round(window.innerWidth * scale));
-        const height = Math.max(1, Math.round(window.innerHeight * scale));
+        const dpr = devicePixelRatio || 1;
+        const scale = Math.min(resolution * dpr, MAX_SCALE, MAX_WIDTH / innerWidth);
+        const width = Math.max(1, Math.round(innerWidth * scale));
+        const height = Math.max(1, Math.round(innerHeight * scale));
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         if (sceneTarget) sceneTarget.dispose();
@@ -432,8 +347,8 @@ function start() {
             return;
         }
         const box = paper.getBoundingClientRect();
-        const x = (px) => { return Math.min(1, Math.max(-1, 2 * px / window.innerWidth - 1)); };
-        const y = (px) => { return Math.min(1, Math.max(-1, 1 - 2 * px / window.innerHeight)); };
+        const x = px => Math.min(1, Math.max(-1, 2 * px / innerWidth - 1));
+        const y = px => Math.min(1, Math.max(-1, 1 - 2 * px / innerHeight));
         const top = y(box.top + TUCK_Y);
         inView.leaveOut(x(box.left + TUCK_X), Math.min(top, y(box.bottom - TUCK_Y)), x(box.right - TUCK_X), top);
     }
@@ -446,8 +361,8 @@ function start() {
         // Everything is drawn for a still, on a new canvas, while the light
         // changes (it glows past the paper's edges) and for the copy kept
         // for a reload.
-        const copyDue = !stillTaken || performance.now() - stillTaken > STILL_EVERY;
-        leaveOutPaper(!animate || resized || fading || weatherFading || copyDue);
+        const copyDue = still.due();
+        leaveOutPaper(!animate || resized || changing() || copyDue);
         if (resized) resize();
         const t = clock();
         uniforms.uTime.value = t;
@@ -492,7 +407,7 @@ function start() {
         renderer.clear(true, false, false);
         if (uniforms.uRain.value > 0.001) renderer.render(weatherLayer, camera);
         post.render(sceneTarget, overlayTarget, camera, { smooth: animate, focus: QUALITY[level].focus });
-        if (copyDue) takeStill();
+        if (copyDue) still.take();
     }
 
     // ---- a lost graphics context
@@ -500,7 +415,7 @@ function start() {
     // Phones sometimes take the GPU back (say, after switching apps). Pause,
     // and when it is returned three.js rebuilds its resources on next use;
     // the camera's memory of past frames starts over.
-    canvas.addEventListener('webglcontextlost', (event) => {
+    canvas.addEventListener('webglcontextlost', event => {
         event.preventDefault();          // tells the browser we'd like it back
         contextLost = true;
     });
@@ -525,65 +440,7 @@ function start() {
         if (!reduceMotion.matches) startLoop();
     }
 
-    // Keep a small copy of the latest frame and the light on the page. The
-    // next page load shows them (default.html) until the beach draws again,
-    // so a reload doesn't flash the plain gradient and a daylit page. The
-    // copy is taken every few seconds just after a frame is drawn, the one
-    // moment a WebGL canvas is sure to be readable, and stored when the page
-    // is hidden.
-    const STILL_WIDTH = 128;
-    const STILL_EVERY = 5000;
-    const still = document.createElement('canvas');
-    let stillTaken = 0;
-    function takeStill() {
-        still.width = STILL_WIDTH;
-        still.height = Math.round(STILL_WIDTH * canvas.height / canvas.width);
-        const context = still.getContext('2d');
-        // Softened, since it is shown enlarged, and drawn past the edges so
-        // the blur doesn't fade them.
-        context.imageSmoothingQuality = 'high';
-        context.filter = 'blur(1px)';
-        context.drawImage(canvas, -3, -3, still.width + 6, still.height + 6);
-        stillTaken = performance.now();
-    }
-    // The still's colours, row by row, as a CSS gradient: it shows at once,
-    // while the browser is still decoding the image (Safari takes a while).
-    function stillBands() {
-        const { width, height } = still;
-        const pixels = still.getContext('2d').getImageData(0, 0, width, height).data;
-        const BANDS = 16;
-        const stops = [];
-        for (let i = 0; i < BANDS; i++) {
-            const at = (i + 0.5) / BANDS;
-            const row = Math.floor(at * height) * width * 4;
-            const sum = [0, 0, 0];
-            for (let k = row; k < row + width * 4; k += 4) {
-                sum[0] += pixels[k];
-                sum[1] += pixels[k + 1];
-                sum[2] += pixels[k + 2];
-            }
-            const [r, g, b] = sum.map((total) => Math.round(total / width));
-            stops.push(`rgb(${r} ${g} ${b}) ${(at * 100).toFixed(1)}%`);
-        }
-        return `linear-gradient(${stops.join(', ')})`;
-    }
-    function keepStill() {
-        if (!stillTaken) return;
-        try {
-            localStorage.setItem('beach-still', JSON.stringify({
-                at: Date.now(),
-                image: still.toDataURL('image/png'),  // a JPEG's blocks show when enlarged
-                bands: stillBands(),
-                light: pageLight
-            }));
-        } catch { /* storage unavailable or full */ }
-    }
-    window.addEventListener('pagehide', keepStill);
-    document.addEventListener('visibilitychange', () => {
-        if (document.hidden) keepStill();
-    });
-
-    window.addEventListener('resize', () => {
+    addEventListener('resize', () => {
         resized = true;
         if (reduceMotion.matches) draw(false, 0);
     });
@@ -602,7 +459,7 @@ function start() {
                 look.y = saved.y;
             }
         } catch { /* storage unavailable */ }
-        window.addEventListener('pagehide', () => {
+        addEventListener('pagehide', () => {
             try {
                 sessionStorage.setItem('beach-look', JSON.stringify({ x: look.x, y: look.y }));
             } catch { /* storage unavailable */ }
@@ -611,9 +468,9 @@ function start() {
         // Turn the camera slightly towards the pointer, as if looking through a window.
         const LOOK_YAW = 0.03;
         const LOOK_PITCH = 0.015;
-        window.addEventListener('pointermove', (event) => {
-            look.targetX = (event.clientX / window.innerWidth - 0.5) * LOOK_YAW;
-            look.targetY = (0.5 - event.clientY / window.innerHeight) * LOOK_PITCH;
+        addEventListener('pointermove', event => {
+            look.targetX = (event.clientX / innerWidth - 0.5) * LOOK_YAW;
+            look.targetY = (0.5 - event.clientY / innerHeight) * LOOK_PITCH;
         });
     }
 
@@ -621,8 +478,8 @@ function start() {
     const SCROLL_PITCH = 0.035;
     function scrollPitch() {
         if (document.documentElement.classList.contains('zen')) return 0;
-        const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-        return scrollable > 0 ? (window.scrollY / scrollable) * SCROLL_PITCH : 0;
+        const scrollable = document.documentElement.scrollHeight - innerHeight;
+        return scrollable > 0 ? (scrollY / scrollable) * SCROLL_PITCH : 0;
     }
 
     const FRAME_INTERVAL = 1000 / 30;
@@ -640,8 +497,9 @@ function start() {
         requestAnimationFrame(loop);
     }
     function finishTransition() {
-        if (!fading && !weatherFading) return;
-        fading = weatherFading = null;
+        if (!changing()) return;
+        scene.settle();
+        weather.settle();
         applyScene();
         draw(false, 0);
     }
@@ -680,7 +538,7 @@ function start() {
         }
         const dt = lastFrame ? Math.min(elapsed, 100) / 1000 : 0;
         lastFrame = now;
-        if (fading || weatherFading) applyScene();
+        if (changing()) applyScene();
         look.x += (look.targetX - look.x) * 0.06;
         look.y += (look.targetY - scrollPitch() - look.y) * 0.06;
         draw(true, dt);
@@ -696,7 +554,7 @@ function start() {
     if (firstVisit && renderer.compileAsync) {
         canvas.classList.add('is-compiling');
         const scenes = [world, weatherLayer, foam.scene].concat(post.scenes);
-        Promise.all(scenes.map((scene) => { return renderer.compileAsync(scene, camera); }))
+        Promise.all(scenes.map(scene => renderer.compileAsync(scene, camera)))
             .then(begin, begin);
         setTimeout(begin, 6000);         // never wait longer than this
     } else {

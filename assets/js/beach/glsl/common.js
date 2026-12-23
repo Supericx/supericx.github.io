@@ -11,12 +11,14 @@
  * camera standing on the sand at x = 0, z = 0.
  */
 
+// The height of the camera, at eye level: here and for main.js.
+export const CAM_HEIGHT = 1.7;
+
 // Constants and noise.
 export const COMMON = /* glsl */ `
 // World units are metres. The camera stands on the beach looking out to sea
 // along +z; the sand slopes gently down into the water.
-const float CAM_HEIGHT = 1.7;
-const float PITCH = 0.03;
+const float CAM_HEIGHT = ${CAM_HEIGHT};
 const float SLOPE = 0.035;
 const float SEA_LEVEL = -0.315;
 const float SHORE = 9.0;            // where the sand meets sea level: -SEA_LEVEL / SLOPE

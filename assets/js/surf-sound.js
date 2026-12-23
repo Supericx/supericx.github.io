@@ -1,62 +1,42 @@
+---
+# Jekyll stamps the build into the imports below, so a browser never
+# mixes modules from two versions of the site.
+---
 /*
  * The sound of the surf, made in the browser from filtered noise and timed
  * to the waves that the beach (assets/js/beach/) draws.
  *
- * Each wave has its own arrival time and amplitude. The same sequence
- * drives the visible breaker, the rush up the sand and the fizz on return.
+ * Each wave has its own arrival time and size (beach/waves.js, which the
+ * picture shares). They drive the roar of the breaker, the rush up the sand
+ * and the fizz on return.
  * When it rains (window.Beach.rain()), a patter of rain joins in.
  *
  * Off until the visitor turns it on (window.SurfSound.toggle()); the choice
  * is remembered. A browser only lets a page start sound after a click or
  * key press on it, so on later pages it resumes at the first one.
  */
+import { SURF_SPEED, SURF_PERIOD, arrival, waveSize, breakPower } from './beach/waves.js?v={{ site.time | date: "%s" }}';
+import { clock } from './beach/util.js?v={{ site.time | date: "%s" }}';
+
 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
 if (AudioContextClass) setUp();
 
 function setUp() {
-    // Centreline schedule shared with arrival(), waveSize() and swashAt() in
-    // assets/js/beach/glsl/surf.js, and hash() in glsl/common.js. Times and
-    // distances are seconds and metres.
-    const PERIOD = 9;
-    const SPEED = 3;
-    const SET_ANGLE = 2 * Math.PI / 400;
     const VOLUME = 0.5;
 
-    function clock() {
-        return (Date.now() / 1000) % 3600;
-    }
-
-    function arrival(n) {
-        return PERIOD * n + 1.22 * Math.sin(93 * SET_ANGLE * n) + 0.53 * Math.sin(171 * SET_ANGLE * n);
-    }
-
-    function waveSize(n) {
-        const a = SET_ANGLE * n;
-        const group = 0.68 * Math.sin(47 * a + 2.1) + 0.32 * Math.sin(23 * a - 1.3);
-        const size = 1 + 0.25 * Math.sin(61 * a + 0.65) + 0.16 * Math.sin(149 * a + 0.4);
-        return size * (0.56 + 0.44 * smoothstep(-0.97, -0.09, group));
-    }
-
-    function smoothstep(lo, hi, value) {
-        const x = Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
-        return x * x * (3 - 2 * x);
-    }
-
-    function breakPower(size) {
-        return smoothstep(0.46, 0.91, size);
-    }
-
+    // How loud each part of the surf is now. Times are in seconds, distances
+    // in metres.
     function surf() {
         const t = clock();
-        const atSand = t - 0.8 / SPEED;
-        let n = Math.round(atSand / PERIOD);
+        const atSand = t - 0.8 / SURF_SPEED;
+        let n = Math.round(atSand / SURF_PERIOD);
         if (atSand < arrival(n)) n--;
         // A short set can have a second crest breaking offshore before
         // the first one reaches the sand. Include both in the roar.
         let crash = 0;
         for (let i = 1; i <= 2; i++) {
             const next = waveSize(n + i);
-            const sinceBreak = t - arrival(n + i) + (6 + 10 * next) / SPEED;
+            const sinceBreak = t - arrival(n + i) + (6 + 10 * next) / SURF_SPEED;
             if (sinceBreak > 0) {
                 const onset = 1 - Math.exp(-sinceBreak / 0.25);
                 crash = Math.max(crash, next * breakPower(next) * onset * (0.35 + 0.65 * Math.exp(-sinceBreak / 1.8)));
@@ -133,7 +113,7 @@ function setUp() {
         layers.swash.gain.gain.setTargetAtTime(0.45 * level.swash, now, 0.08);
         layers.fizz.gain.gain.setTargetAtTime(0.22 * level.fizz, now, 0.1);
         // Rain: a steady patter that comes and goes with the weather.
-        const rain = window.Beach && window.Beach.rain ? window.Beach.rain() : 0;
+        const rain = window.Beach?.rain() ?? 0;
         layers.rain.gain.gain.setTargetAtTime(rain * (0.16 + 0.03 * Math.sin(now * 0.7)), now, 0.4);
     }
 
@@ -150,12 +130,12 @@ function setUp() {
     // Resume at the next click or key press if the browser kept us quiet.
     function resumeOnGesture() {
         function resume() {
-            window.removeEventListener('pointerdown', resume, true);
-            window.removeEventListener('keydown', resume, true);
+            removeEventListener('pointerdown', resume, true);
+            removeEventListener('keydown', resume, true);
             if (on && context && document.visibilityState === 'visible') context.resume();
         }
-        window.addEventListener('pointerdown', resume, true);
-        window.addEventListener('keydown', resume, true);
+        addEventListener('pointerdown', resume, true);
+        addEventListener('keydown', resume, true);
     }
 
     function start() {
@@ -193,8 +173,8 @@ function setUp() {
     });
 
     window.SurfSound = {
-        isOn: function () { return on; },
-        toggle: function () {
+        isOn: () => on,
+        toggle() {
             if (on) stop();
             else start();
         }

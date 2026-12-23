@@ -23,7 +23,7 @@ async function systemShare() {
     }
 }
 
-document.addEventListener('click', (event) => {
+document.addEventListener('click', event => {
     const button = event.target.closest('[data-share-url]');
     if (!button) return;
     url.value = button.dataset.shareUrl;
@@ -39,7 +39,7 @@ document.addEventListener('click', (event) => {
 
 native.addEventListener('click', systemShare);
 url.addEventListener('click', () => url.select());
-dialog.addEventListener('click', (event) => {
+dialog.addEventListener('click', event => {
     if (event.target !== dialog) return;
     const rect = dialog.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right ||

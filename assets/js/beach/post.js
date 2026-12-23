@@ -235,12 +235,12 @@ export function createPost(renderer, sharedUniforms, inView) {
     // Depth, for the passes that need distance.
     const depth = { uDepth: { value: null }, uNear: { value: 0.1 }, uFar: { value: 1000 } };
 
-    const smooth = fullScreenPass(renderer, passMaterial(SMOOTH, Object.assign({
-        uCurrent: { value: null }, uHistory: { value: null }, uTexel: { value: new THREE.Vector2() }, uHistoryWeight: { value: 0 }
-    }, depth)), inView);
-    const focus = fullScreenPass(renderer, passMaterial(FOCUS, Object.assign({
-        uImage: { value: null }, uOverlay: { value: null }, uTexel: { value: new THREE.Vector2() }, uRadius: { value: 0 }
-    }, depth)), inView);
+    const smooth = fullScreenPass(renderer, passMaterial(SMOOTH, {
+        uCurrent: { value: null }, uHistory: { value: null }, uTexel: { value: new THREE.Vector2() }, uHistoryWeight: { value: 0 }, ...depth
+    }), inView);
+    const focus = fullScreenPass(renderer, passMaterial(FOCUS, {
+        uImage: { value: null }, uOverlay: { value: null }, uTexel: { value: new THREE.Vector2() }, uRadius: { value: 0 }, ...depth
+    }), inView);
     const bright = fullScreenPass(renderer, passMaterial(BRIGHT, {
         uImage: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 1.8 }
     }));
@@ -266,8 +266,8 @@ export function createPost(renderer, sharedUniforms, inView) {
     let levels = [];                     // bloom: [down, up] per level
 
     function free() {
-        history.concat(focused ? [focused] : []).forEach((t) => { t.dispose(); });
-        levels.forEach((pair) => { pair.forEach((t) => { t.dispose(); }); });
+        history.concat(focused ? [focused] : []).forEach(t => { t.dispose(); });
+        levels.forEach(pair => { pair.forEach(t => { t.dispose(); }); });
         history = [];
         levels = [];
     }
@@ -295,15 +295,15 @@ export function createPost(renderer, sharedUniforms, inView) {
 
     return {
         // The passes' scenes, for compiling their shaders ahead of time.
-        scenes: [smooth, focus, bright, down, up, finish].map((pass) => { return pass.scene; }),
+        scenes: [smooth, focus, bright, down, up, finish].map(pass => pass.scene),
         resize,
         // Forget the last frame (after a jump: resize, a gap, a still).
-        reset: function () {
+        reset() {
             historyValid = false;
         },
         // sceneTarget: HDR light with a depth texture; overlay: the rain;
         // camera: for its depth range.
-        render: function (sceneTarget, overlay, camera, options) {
+        render(sceneTarget, overlay, camera, options) {
             let u;
             depth.uDepth.value = sceneTarget.depthTexture;
             depth.uNear.value = camera.near;

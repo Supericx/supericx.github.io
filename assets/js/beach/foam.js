@@ -219,12 +219,12 @@ export function createFoam(renderer, uniforms) {
 
     return {
         scene: pass.scene,
-        setQuality: function (level) {
+        setQuality(level) {
             grid.fromArray(GRID[level]);
-            targets.forEach((target) => { target.setSize(grid.x, grid.y); });
+            targets.forEach(target => { target.setSize(grid.x, grid.y); });
             lastTime = null;
         },
-        update: function (dt) {
+        update(dt) {
             const next = 1 - current;
             material.uniforms.uPrev.value = targets[current].texture;
             material.uniforms.uPrevFlow.value = targets[current].textures[1];

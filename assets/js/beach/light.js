@@ -12,7 +12,7 @@ import { lerp, lerp3, luma } from './util.js?v={{ site.time | date: "%s" }}';
 
 // Lighting presets. Colours are linear RGB; sun elevation and azimuth are in
 // degrees (azimuth 0 is straight out to sea).
-export const SCENES = {
+const SCENES = {
     night:  { el: 12, az: -22, sun: [0.11, 0.13, 0.18], zenith: [0.004, 0.008, 0.022], horizon: [0.033, 0.057, 0.105], stars: 1 },
     dawn:   { el: -3, az: -25, sun: [0.45, 0.25, 0.28], zenith: [0.03, 0.05, 0.16], horizon: [0.55, 0.32, 0.32], stars: 0.2 },
     day:    { el: 50, az: -35, sun: [1.6, 1.5, 1.35], zenith: [0.05, 0.2, 0.62], horizon: [0.45, 0.62, 0.85], stars: 0 },
@@ -28,7 +28,7 @@ const TIMELINE = [
 
 // Weather: cloud cover, rain, fog and wind, each 0..1, and how far the sky
 // closes over (overcast), which dims and greys the light.
-export const WEATHERS = {
+const WEATHERS = {
     clear:  { cloud: 0.5, rain: 0, fog: 0, wind: 0.3, overcast: 0 },
     cloudy: { cloud: 0.85, rain: 0, fog: 0.1, wind: 0.5, overcast: 0.65 },
     rain:   { cloud: 1, rain: 1, fog: 0.3, wind: 0.8, overcast: 1 },
@@ -37,20 +37,23 @@ export const WEATHERS = {
 
 export const CHOICES = ['auto', 'dawn', 'day', 'golden', 'dusk', 'night'];
 export const WEATHER_CHOICES = ['auto', 'clear', 'cloudy', 'rain', 'fog'];
-export const BLEND_MS = 2500;                   // a new choice fades in like the light changing
 
+// Part of the way from one scene, or one weather, to another.
 export function blend(a, b, k) {
-    return {
-        el: lerp(a.el, b.el, k),
-        az: lerp(a.az, b.az, k),
-        sun: lerp3(a.sun, b.sun, k),
-        zenith: lerp3(a.zenith, b.zenith, k),
-        horizon: lerp3(a.horizon, b.horizon, k),
-        stars: lerp(a.stars, b.stars, k)
-    };
+    return Object.fromEntries(Object.keys(b).map(key =>
+        [key, (Array.isArray(b[key]) ? lerp3 : lerp)(a[key], b[key], k)]));
 }
 
-export function sceneForHour(hour) {
+// The scene or the weather a choice stands for right now.
+export function sceneFor(choice) {
+    const now = new Date();
+    return SCENES[choice] || sceneForHour(now.getHours() + now.getMinutes() / 60);
+}
+export function weatherFor(choice) {
+    return WEATHERS[choice] || WEATHERS[weatherOfTheDay()];
+}
+
+function sceneForHour(hour) {
     for (let i = 1; i < TIMELINE.length; i++) {
         const start = TIMELINE[i - 1];
         const end = TIMELINE[i];
@@ -62,7 +65,7 @@ export function sceneForHour(hour) {
 }
 
 // 'auto' gives each day its own weather, mostly fair.
-export function weatherOfTheDay() {
+function weatherOfTheDay() {
     const date = new Date();
     const seed = date.getFullYear() * 372 + date.getMonth() * 31 + date.getDate();
     const r = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
@@ -76,7 +79,7 @@ export function weathered(scene, weather) {
         const l = luma(color);
         return [l, l, l * 1.05];
     }
-    function times(c, k) { return c.map((v) => { return v * k; }); }
+    function times(c, k) { return c.map(v => v * k); }
     const dim = 1 - 0.75 * weather.overcast - 0.1 * weather.rain;
     const darken = 1 - 0.3 * weather.rain;
     const mid = grey(lerp3(scene.horizon, scene.zenith, 0.5));
@@ -103,14 +106,10 @@ export function sunDirection(scene) {
 // night. The stylesheet multiplies the paper by this colour.
 export function paperLight(scene) {
     const sunUp = Math.max(0, Math.sin(scene.el * Math.PI / 180));
-    const light = [0, 1, 2].map((i) => {
-        return scene.sun[i] * sunUp + scene.horizon[i] * 0.6 + scene.zenith[i] * 0.4;
-    });
+    const light = [0, 1, 2].map(i => scene.sun[i] * sunUp + scene.horizon[i] * 0.6 + scene.zenith[i] * 0.4);
     const peak = Math.max(light[0], light[1], light[2]);
     const brightness = 0.88 + 0.12 * Math.min(1, luma(light));
-    const rgb = light.map((channel) => {
-        return Math.round(255 * brightness * lerp(1, channel / peak, 0.1));
-    });
+    const rgb = light.map(channel => Math.round(255 * brightness * lerp(1, channel / peak, 0.1)));
     return 'rgb(' + rgb.join(' ') + ')';
 }
 
@@ -120,17 +119,17 @@ export function mutedInk(scene) {
     const paper = [246, 241, 231];
     const light = paperLight(scene).match(/[\d.]+/g).map(Number);
     function luminance(rgb) {
-        const c = rgb.map((v) => {
+        const c = rgb.map(v => {
             v /= 255;
             return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
         });
         return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     }
-    const lit = luminance(paper.map((v, i) => { return v * light[i] / 255 * 0.9; }));
+    const lit = luminance(paper.map((v, i) => v * light[i] / 255 * 0.9));
     const grey = [111, 106, 98];
     const ink = [43, 38, 33];
     for (let k = 0; k <= 1; k += 0.05) {
-        const rgb = grey.map((v, i) => { return Math.round(lerp(v, ink[i], k)); });
+        const rgb = grey.map((v, i) => Math.round(lerp(v, ink[i], k)));
         if ((lit + 0.05) / (luminance(rgb) + 0.05) >= 5) return 'rgb(' + rgb.join(' ') + ')';
     }
     return 'rgb(' + ink.join(' ') + ')';
