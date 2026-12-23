@@ -15,7 +15,7 @@
 }
 @font-face {
     font-family: "Typewriter fallback";
-    src: local("Menlo"), local("Courier New"), local("DejaVu Sans Mono");
+    src: local("Menlo-Regular"), local("Courier New"), local("DejaVu Sans Mono");
     size-adjust: 83.1%;
 }
 
@@ -405,6 +405,8 @@ $paper-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
     background-position: 0 -0.42em;
     min-height: #{$line-height-prose * 4}em;
 }
+// Chinese characters reach a little below the baseline.
+.prose.note__text:lang(zh) { background-position-y: -0.3em; }
 // Keep the text on the rules: no gaps between paragraphs, just indents.
 .prose.note__text > * + * { margin-top: 0; }
 .note__footer, .note__footer nav {

@@ -29,6 +29,8 @@
  *   last frame (keepStill), so a reload doesn't flash the gradient.
  * - The camera turns slightly with the pointer and tilts down as the page
  *   scrolls (not in zen mode). Its angle carries over to the next page.
+ * - What the paper hides isn't drawn (leaveOutPaper), which is half of a wide
+ *   window and most of a phone's.
  * - It caps at 30 fps, lowers its resolution on slow devices, pauses in
  *   background tabs, and draws a single still frame when the visitor prefers
  *   reduced motion. Without WebGL 2 the CSS gradient on <html> stays visible.
@@ -40,7 +42,7 @@ import { createSpray } from './spray.js?v={{ site.time | date: "%s" }}';
 import { createGulls } from './gulls.js?v={{ site.time | date: "%s" }}';
 import { createPost } from './post.js?v={{ site.time | date: "%s" }}';
 import { createRain } from './rain.js?v={{ site.time | date: "%s" }}';
-import { hdrTarget, toScene, lerp, lerp3, luma, smoothstep, halton, clock } from './util.js?v={{ site.time | date: "%s" }}';
+import { hdrTarget, screenWithHole, toScene, lerp, lerp3, luma, smoothstep, halton, clock } from './util.js?v={{ site.time | date: "%s" }}';
 import {
     SCENES,
     WEATHERS,
@@ -150,13 +152,11 @@ function start() {
     camera.position.set(0, 1.7, 0);
     camera.rotation.order = 'YXZ';
 
+    const inView = screenWithHole();     // all but what the paper hides
     const foam = createFoam(renderer, uniforms);
-    const post = createPost(renderer, uniforms);
+    const post = createPost(renderer, uniforms, inView.geometry);
     const world = new THREE.Scene();
-    const sceneQuad = new THREE.Mesh(
-        new THREE.BufferGeometry().setAttribute('position',
-            new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)),
-        createScenePass(uniforms));
+    const sceneQuad = new THREE.Mesh(inView.geometry, createScenePass(uniforms));
     sceneQuad.frustumCulled = false;
     sceneQuad.renderOrder = -1;          // first: it lays down the depth
     const gulls = createGulls();
@@ -357,6 +357,7 @@ function start() {
     const MAX_WIDTH = 1600;
     let resolution = QUALITY[level].resolution;   // a fraction of CSS pixels x device pixel ratio
     let sceneTarget = null;
+    let resized = true;                 // the canvas needs fitting to the window
     let started = false;                // set once the shaders are ready
     let contextLost = false;
     const look = { x: 0, y: 0, targetX: 0, targetY: 0 };
@@ -386,10 +387,13 @@ function start() {
         } else {
             return;
         }
-        resize();
+        resized = true;
     }
 
+    // Only ever called just before drawing: a resized canvas is blank, and
+    // the still would flash through it until the next frame.
     function resize() {
+        resized = false;
         const dpr = window.devicePixelRatio || 1;
         const scale = Math.min(resolution * dpr, MAX_SCALE, MAX_WIDTH / window.innerWidth);
         const width = Math.max(1, Math.round(window.innerWidth * scale));
@@ -413,11 +417,38 @@ function start() {
     }
     let frame = 0;
 
+    // Leave what the paper hides out of the frame about to be drawn; whole
+    // draws all of it. The hidden part keeps its last picture, so there is
+    // always something there if the page scrolls ahead of the drawing. It
+    // starts a little inside the paper's edge: at the sides for the round
+    // corners and the lens blur, above and below also for scrolling.
+    const TUCK_X = 8;
+    const TUCK_Y = 64;
+    function leaveOutPaper(whole) {
+        const paper = document.querySelector('.paper');
+        // (While the sheet fades, for zen mode, the beach shows through.)
+        if (whole || !paper || getComputedStyle(paper.parentElement).opacity !== '1') {
+            inView.leaveOut();
+            return;
+        }
+        const box = paper.getBoundingClientRect();
+        const x = (px) => { return Math.min(1, Math.max(-1, 2 * px / window.innerWidth - 1)); };
+        const y = (px) => { return Math.min(1, Math.max(-1, 1 - 2 * px / window.innerHeight)); };
+        const top = y(box.top + TUCK_Y);
+        inView.leaveOut(x(box.left + TUCK_X), Math.min(top, y(box.bottom - TUCK_Y)), x(box.right - TUCK_X), top);
+    }
+
     // animate: whether this is a frame of the running animation (the foam
     // moves on by dt seconds, the camera is jittered and frames accumulate),
     // or a single still.
     function draw(animate, dt) {
         if (!started || contextLost) return;
+        // Everything is drawn for a still, on a new canvas, while the light
+        // changes (it glows past the paper's edges) and for the copy kept
+        // for a reload.
+        const copyDue = !stillTaken || performance.now() - stillTaken > STILL_EVERY;
+        leaveOutPaper(!animate || resized || fading || weatherFading || copyDue);
+        if (resized) resize();
         const t = clock();
         uniforms.uTime.value = t;
 
@@ -451,6 +482,9 @@ function start() {
         foam.update(animate ? dt : 0);
         gulls.update(t, gullsAbout);
         renderer.setRenderTarget(sceneTarget);
+        // Nearest depth where the scene isn't drawn, so nothing else is either.
+        renderer.state.buffers.depth.setClear(0);
+        renderer.clear(false, true, false);
         renderer.render(world, camera);
         // The rain layer: cleared to nothing, depth kept from the scene.
         renderer.setRenderTarget(overlayTarget);
@@ -458,7 +492,7 @@ function start() {
         renderer.clear(true, false, false);
         if (uniforms.uRain.value > 0.001) renderer.render(weatherLayer, camera);
         post.render(sceneTarget, overlayTarget, camera, { smooth: animate, focus: QUALITY[level].focus });
-        if (!stillTaken || performance.now() - stillTaken > STILL_EVERY) takeStill();
+        if (copyDue) takeStill();
     }
 
     // ---- a lost graphics context
@@ -472,7 +506,7 @@ function start() {
     });
     canvas.addEventListener('webglcontextrestored', () => {
         contextLost = false;
-        resize();
+        resized = true;
         post.reset();
         draw(false, 0);
     });
@@ -495,8 +529,8 @@ function start() {
     // next page load shows them (default.html) until the beach draws again,
     // so a reload doesn't flash the plain gradient and a daylit page. The
     // copy is taken every few seconds just after a frame is drawn, the one
-    // moment every browser can read the canvas back (Safari can't while the
-    // page is going away), and stored when the page is hidden.
+    // moment a WebGL canvas is sure to be readable, and stored when the page
+    // is hidden.
     const STILL_WIDTH = 128;
     const STILL_EVERY = 5000;
     const still = document.createElement('canvas');
@@ -550,7 +584,7 @@ function start() {
     });
 
     window.addEventListener('resize', () => {
-        resize();
+        resized = true;
         if (reduceMotion.matches) draw(false, 0);
     });
     setInterval(() => {
@@ -654,7 +688,6 @@ function start() {
 
     applyQuality();
     applyScene();
-    resize();
 
     // On the first page of a visit, compile the shaders in the background
     // (the last frame or the gradient shows meanwhile) so the page never

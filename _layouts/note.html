@@ -5,7 +5,7 @@ layout: default
     {%- include back-link.html url="/notes/" label="notes" %}
     <h1 class="note__date"><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%B %-d, %Y' }}</time></h1>
 
-    <div class="prose note__text">
+    <div class="prose note__text"{% include lang.html text=content %}>
         {{ content }}
     </div>
 

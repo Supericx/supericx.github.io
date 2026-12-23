@@ -229,16 +229,18 @@ void main() {
 }
 `;
 
-export function createPost(renderer, sharedUniforms) {
+// inView: the geometry of the part of the screen that shows. The first two
+// passes, the full-size ones, draw only that.
+export function createPost(renderer, sharedUniforms, inView) {
     // Depth, for the passes that need distance.
     const depth = { uDepth: { value: null }, uNear: { value: 0.1 }, uFar: { value: 1000 } };
 
     const smooth = fullScreenPass(renderer, passMaterial(SMOOTH, Object.assign({
         uCurrent: { value: null }, uHistory: { value: null }, uTexel: { value: new THREE.Vector2() }, uHistoryWeight: { value: 0 }
-    }, depth)));
+    }, depth)), inView);
     const focus = fullScreenPass(renderer, passMaterial(FOCUS, Object.assign({
         uImage: { value: null }, uOverlay: { value: null }, uTexel: { value: new THREE.Vector2() }, uRadius: { value: 0 }
-    }, depth)));
+    }, depth)), inView);
     const bright = fullScreenPass(renderer, passMaterial(BRIGHT, {
         uImage: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 1.8 }
     }));

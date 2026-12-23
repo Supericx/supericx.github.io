@@ -44,11 +44,32 @@ export function fullScreenTriangle() {
     return geometry;
 }
 
+// The whole viewport, less a rectangle: four bands, above, below and either
+// side of it. leaveOut takes the rectangle's edges as they are on screen,
+// -1..1 from left to right and bottom to top; with none, nothing is left out.
+export function screenWithHole() {
+    const position = new THREE.BufferAttribute(new Float32Array(4 * 6 * 3), 3);
+    const geometry = new THREE.BufferGeometry().setAttribute('position', position);
+    function band(index, left, bottom, right, top) {
+        [[left, bottom], [right, bottom], [right, top], [left, bottom], [right, top], [left, top]]
+            .forEach(([x, y], i) => { position.setXYZ(index * 6 + i, x, y, 0); });
+    }
+    function leaveOut(left = 1, bottom = 1, right = 1, top = 1) {
+        band(0, -1, -1, 1, bottom);
+        band(1, -1, top, 1, 1);
+        band(2, -1, bottom, left, top);
+        band(3, right, bottom, 1, top);
+        position.needsUpdate = true;
+    }
+    leaveOut();
+    return { geometry, leaveOut };
+}
+
 // A full-screen pass: render(target) draws material over all of target
-// (null for the canvas).
-export function fullScreenPass(renderer, material) {
+// (null for the canvas), or over the part of it that geometry covers.
+export function fullScreenPass(renderer, material, geometry = fullScreenTriangle()) {
     const scene = new THREE.Scene();
-    const quad = new THREE.Mesh(fullScreenTriangle(), material);
+    const quad = new THREE.Mesh(geometry, material);
     quad.frustumCulled = false;
     scene.add(quad);
     const camera = new THREE.Camera();

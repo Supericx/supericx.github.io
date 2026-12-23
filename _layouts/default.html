@@ -66,19 +66,20 @@
 
     <!-- The one classic script, since it must run before the first paint.
          Until the beach draws, show the last frame it kept and the light it
-         cast on the page (main.js) if they are recent, or else a night sky
-         after dark. -->
+         cast on the page (main.js) if they are recent, or else a night sky if
+         it is dark: in the scene the visitor picked, or outside. -->
     <script>
         try {
             const root = document.documentElement;
             const still = JSON.parse(localStorage.getItem('beach-still'));
-            const hour = new Date().getHours();
             if (still && Date.now() - still.at < 60 * 60 * 1000) {
                 root.style.setProperty('--still', 'url(' + still.image + ')');
                 if (still.bands) root.style.setProperty('--still-bands', still.bands);
                 for (const [name, value] of Object.entries(still.light || {})) root.style.setProperty(name, value);
-            } else if (hour < 6 || hour >= 20) {
-                root.classList.add('after-dark');
+            } else {
+                const scene = new URLSearchParams(location.search).get('scene') || localStorage.getItem('beach-scene') || 'auto';
+                const hour = new Date().getHours();
+                if (scene === 'auto' ? hour < 6 || hour >= 20 : scene === 'night') root.classList.add('after-dark');
             }
         } catch { /* storage unavailable */ }
     </script>
