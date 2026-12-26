@@ -3,18 +3,18 @@ Posts laid out like a table of contents: title, dotted leader, date.
 Parameters: posts, limit (optional), summary (true to show each post's
 description under its title), date_format (optional).
 {%- endcomment -%}
-{%- assign limit = include.limit | default: 1000 -%}
+{%- assign limit = include.limit | default: include.posts.size -%}
 {%- assign date_format = include.date_format | default: '%b %-d, %Y' -%}
 <ul class="toc">
     {%- for post in include.posts limit: limit %}
     <li class="toc__entry">
-        <a class="toc__row" href="{{ post.url }}">
-            <span class="toc__title">{{ post.title }}</span>
+        <a class="toc__row" href="{{ post.url | escape }}">
+            <span class="toc__title">{{ post.title | escape }}</span>
             <span class="toc__leader" aria-hidden="true"></span>
             <time class="date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: date_format }}</time>
         </a>
         {%- if include.summary and post.description %}
-        <p class="toc__summary">{{ post.description }}</p>
+        <p class="toc__summary">{{ post.description | escape }}</p>
         {%- endif %}
     </li>
     {%- endfor %}

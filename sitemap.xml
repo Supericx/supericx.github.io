@@ -1,0 +1,18 @@
+---
+layout: null
+sitemap: false
+---
+<?xml version="1.0" encoding="UTF-8"?>
+{%- include published-notes.html %}
+{%- assign items = notes | concat: site.posts | concat: site.html_pages | where_exp: "item", "item.sitemap != false" %}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    {%- for item in items %}
+    <url>
+        <loc>{{ item.url | absolute_url | xml_escape }}</loc>
+        {%- assign modified = item.last_modified_at | default: item.date %}
+        {%- if modified %}
+        <lastmod>{{ modified | date_to_xmlschema }}</lastmod>
+        {%- endif %}
+    </url>
+    {%- endfor %}
+</urlset>

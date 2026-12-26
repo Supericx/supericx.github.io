@@ -1,0 +1,9 @@
+{%- comment -%}
+Jekyll includes future collection documents in site.notes even when it
+doesn't write their pages. Give the home page, archive, feed and sitemap
+the same newest-first list. Respect an explicit --future preview.
+{%- endcomment -%}
+{%- assign notes = site.notes | sort: "date" | reverse -%}
+{%- unless site.future -%}
+    {%- assign notes = notes | where_exp: "note", "note.date <= site.time" -%}
+{%- endunless -%}

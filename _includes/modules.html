@@ -1,0 +1,30 @@
+{%- comment -%}
+Version the entire import graph in one place. The browser resolves relative
+imports against these paths, so the same JavaScript also runs directly in Node.
+{%- endcomment -%}
+{%- assign modules = site.static_files | where: "extname", ".js" | where_exp: "file", "file.path contains '/assets/js/'" | sort: "path" %}
+<script type="importmap">
+{
+    "imports": {
+        {%- for file in modules %}
+        {%- assign specifier = file.path %}
+        {%- if file.name == 'three.min.js' %}{% assign specifier = 'three' %}{% endif %}
+        {{ specifier | jsonify }}: "{{ file.path }}?v={{ build }}"{% unless forloop.last %},{% endunless %}
+        {%- endfor %}
+    }
+}
+</script>
+
+{%- comment -%} Only start.js activates the renderer preloads after a hardware check. {%- endcomment %}
+{%- for file in modules %}
+    {%- unless file.path contains '/beach/render/' or file.name == 'three.min.js' %}
+<link rel="modulepreload" href="{{ file.path }}?v={{ build }}">
+    {%- endunless %}
+{%- endfor %}
+<template id="beach-modules">
+    {%- for file in modules %}
+        {%- if file.path contains '/beach/render/' or file.name == 'three.min.js' %}
+    <link rel="modulepreload" href="{{ file.path }}?v={{ build }}">
+        {%- endif %}
+    {%- endfor %}
+</template>

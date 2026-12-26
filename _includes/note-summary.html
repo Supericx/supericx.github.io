@@ -1,0 +1,13 @@
+{%- comment -%}
+An image can fill the first paragraph or the whole note. Keep a readable
+title in either case. The caller truncates and escapes for its output.
+{%- endcomment -%}
+{%- assign introduction = include.note.excerpt | strip_html | normalize_whitespace -%}
+{%- if introduction == empty -%}
+    {%- assign introduction = include.note.content | strip_html | normalize_whitespace -%}
+{%- endif -%}
+{%- if introduction == empty -%}
+    Note from {{ include.note.date | date: '%B %-d, %Y' }}
+{%- else -%}
+    {{- introduction -}}
+{%- endif -%}

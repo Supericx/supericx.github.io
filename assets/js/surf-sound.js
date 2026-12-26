@@ -1,7 +1,3 @@
----
-# Jekyll stamps the build into the imports below, so a browser never
-# mixes modules from two versions of the site.
----
 /*
  * The sound of the surf, made in the browser from filtered noise and timed
  * to the waves that the beach (assets/js/beach/) draws.
@@ -9,54 +5,26 @@
  * Each wave has its own arrival time and size (beach/waves.js, which the
  * picture shares). They drive the roar of the breaker, the rush up the sand
  * and the fizz on return.
- * When it rains (window.Beach.rain()), a patter of rain joins in.
+ * Rain follows the current weather, including during a fade.
  *
- * Off until the visitor turns it on (window.SurfSound.toggle()); the choice
+ * Off until the visitor turns it on. The choice
  * is remembered. A browser only lets a page start sound after a click or
  * key press on it, so on later pages it resumes at the first one.
  */
-import { SURF_SPEED, SURF_PERIOD, arrival, waveSize, breakPower } from './beach/waves.js?v={{ site.time | date: "%s" }}';
-import { clock } from './beach/util.js?v={{ site.time | date: "%s" }}';
+import { local } from './storage.js';
+import { surfLevels } from './beach/waves.js';
+import { clock } from './beach/math.js';
 
-const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-if (AudioContextClass) setUp();
-
-function setUp() {
+export function createSurfSound({ rainLevel, onChange }) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
     const VOLUME = 0.5;
-
-    // How loud each part of the surf is now. Times are in seconds, distances
-    // in metres.
-    function surf() {
-        const t = clock();
-        const atSand = t - 0.8 / SURF_SPEED;
-        let n = Math.round(atSand / SURF_PERIOD);
-        if (atSand < arrival(n)) n--;
-        // A short set can have a second crest breaking offshore before
-        // the first one reaches the sand. Include both in the roar.
-        let crash = 0;
-        for (let i = 1; i <= 2; i++) {
-            const next = waveSize(n + i);
-            const sinceBreak = t - arrival(n + i) + (6 + 10 * next) / SURF_SPEED;
-            if (sinceBreak > 0) {
-                const onset = 1 - Math.exp(-sinceBreak / 0.25);
-                crash = Math.max(crash, next * breakPower(next) * onset * (0.35 + 0.65 * Math.exp(-sinceBreak / 1.8)));
-            }
-        }
-        // The last wave rushes up the sand, then slides back with a fizz.
-        let size = waveSize(n);
-        const sinceShore = atSand - arrival(n);
-        // The last wave's roar dies away as it turns into the swash.
-        crash = Math.max(crash, size * breakPower(size) * 0.35 * Math.exp(-sinceShore / 0.8));
-        size *= 0.2 + 0.8 * breakPower(size);
-        const swash = size * (1 - Math.exp(-sinceShore / 0.15)) * Math.exp(-sinceShore / 1.2);
-        const fizz = size * Math.min(1, Math.max(0, (sinceShore - 0.8) / 0.8)) * Math.exp(-sinceShore / 2.5);
-        return { crash, swash, fizz };
-    }
 
     let context = null;
     let master;
     let layers;
     let ticker = null;
+    let fadeOut;
     let on = false;
 
     function noise(seconds) {
@@ -82,7 +50,7 @@ function setUp() {
         gain.gain.value = 0;
         source.connect(filter).connect(gain).connect(master);
         source.start(0, offset);
-        return { filter, gain };
+        return { frequency: filter.frequency, volume: gain.gain };
     }
 
     function build() {
@@ -102,85 +70,103 @@ function setUp() {
             fizz: layer(buffer, 'highpass', 4000, 0.5, 4.5),
             rain: layer(buffer, 'bandpass', 5000, 0.35, 2.2)
         };
-        layers.rumble.gain.gain.value = 0.5;
+        layers.rumble.volume.value = 0.5;
+        context.addEventListener('statechange', sync);
     }
 
     function tick() {
-        const level = surf();
+        const level = surfLevels(clock());
         const now = context.currentTime;
-        layers.crash.filter.frequency.setTargetAtTime(350 + 1700 * level.crash, now, 0.08);
-        layers.crash.gain.gain.setTargetAtTime(0.06 + 0.8 * level.crash, now, 0.08);
-        layers.swash.gain.gain.setTargetAtTime(0.45 * level.swash, now, 0.08);
-        layers.fizz.gain.gain.setTargetAtTime(0.22 * level.fizz, now, 0.1);
+        layers.crash.frequency.setTargetAtTime(350 + 1700 * level.crash, now, 0.08);
+        layers.crash.volume.setTargetAtTime(0.06 + 0.8 * level.crash, now, 0.08);
+        layers.swash.volume.setTargetAtTime(0.45 * level.swash, now, 0.08);
+        layers.fizz.volume.setTargetAtTime(0.22 * level.fizz, now, 0.1);
         // Rain: a steady patter that comes and goes with the weather.
-        const rain = window.Beach?.rain() ?? 0;
-        layers.rain.gain.gain.setTargetAtTime(rain * (0.16 + 0.03 * Math.sin(now * 0.7)), now, 0.4);
+        const rain = rainLevel();
+        layers.rain.volume.setTargetAtTime(rain * (0.16 + 0.03 * Math.sin(now * 0.7)), now, 0.4);
     }
 
-    function remember(value) {
-        try {
-            localStorage.setItem('beach-sound', value ? 'on' : 'off');
-        } catch { /* storage unavailable */ }
-    }
-
-    function announce() {
-        document.dispatchEvent(new CustomEvent('surf:sound', { detail: on }));
-    }
-
-    // Resume at the next click or key press if the browser kept us quiet.
-    function resumeOnGesture() {
-        function resume() {
-            removeEventListener('pointerdown', resume, true);
-            removeEventListener('keydown', resume, true);
-            if (on && context && document.visibilityState === 'visible') context.resume();
+    // A suspended context has a frozen clock. Don't keep scheduling the
+    // same instant 20 times a second in a hidden or autoplay-blocked tab.
+    function sync() {
+        const active = on && !document.hidden;
+        const running = context?.state === 'running';
+        if (active && running) {
+            if (ticker === null) {
+                tick();
+                ticker = setInterval(tick, 50);
+            }
+        } else {
+            clearInterval(ticker);
+            ticker = null;
         }
-        addEventListener('pointerdown', resume, true);
-        addEventListener('keydown', resume, true);
+        // A browser may wait for a gesture to allow playback. Keep one
+        // listener until it actually starts, including after an interruption.
+        if (active && !running) {
+            addEventListener('click', resume, true);
+            addEventListener('keydown', resume, true);
+        } else {
+            removeEventListener('click', resume, true);
+            removeEventListener('keydown', resume, true);
+        }
+    }
+
+    function resume() {
+        if (!on || document.hidden) return;
+        if (!context || context.state === 'closed') {
+            try {
+                build();
+            } catch {
+                // A browser can expose Web Audio but refuse a new context.
+                context?.close().catch(() => {});
+                context = null;
+                stop();
+                return;
+            }
+        }
+        master.gain.cancelScheduledValues(context.currentTime);
+        master.gain.setTargetAtTime(VOLUME, context.currentTime, 0.6);
+        context.resume().catch(sync);
+        sync();
     }
 
     function start() {
-        if (!context) build();
+        clearTimeout(fadeOut);
         on = true;
-        context.resume();
-        if (context.state !== 'running') resumeOnGesture();
-        master.gain.cancelScheduledValues(context.currentTime);
-        master.gain.setTargetAtTime(VOLUME, context.currentTime, 0.6);
-        if (!ticker) ticker = setInterval(tick, 50);
-        tick();
-        remember(true);
-        announce();
+        resume();
+        if (!on) return;
+        local.set('beach-sound', 'on');
+        onChange(on);
     }
 
     function stop() {
         on = false;
-        remember(false);
-        announce();
+        local.set('beach-sound', null);
+        onChange(on);
+        sync();
         if (!context) return;
         master.gain.cancelScheduledValues(context.currentTime);
         master.gain.setTargetAtTime(0, context.currentTime, 0.2);
-        clearInterval(ticker);
-        ticker = null;
-        setTimeout(() => {
-            if (!on) context.suspend();
-        }, 1200);
+        fadeOut = setTimeout(() => context.suspend().catch(sync), 1200);
     }
 
     // No sound from a tab nobody is looking at.
     document.addEventListener('visibilitychange', () => {
-        if (!context || !on) return;
-        if (document.visibilityState === 'hidden') context.suspend();
-        else context.resume();
+        if (document.hidden) {
+            clearTimeout(fadeOut);
+            sync();
+            context?.suspend().catch(sync);
+        } else {
+            resume();
+        }
     });
 
-    window.SurfSound = {
-        isOn: () => on,
+    if (local.get('beach-sound') === 'on') start();
+    else onChange(false);
+    return {
         toggle() {
             if (on) stop();
             else start();
         }
     };
-
-    try {
-        if (localStorage.getItem('beach-sound') === 'on') start();
-    } catch { /* storage unavailable */ }
 }

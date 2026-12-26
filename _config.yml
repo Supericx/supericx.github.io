@@ -1,13 +1,16 @@
-# My variables
-name: Lei Zhang
+# Site identity
+title: Lei Zhang
+email: supericzl@gmail.com
 description: Personal blog and portfolio of Lei Zhang
 url: https://www.leizhang.ai
+baseurl: ""
 timezone: Asia/Shanghai
+future: false # Use the same publishing cutoff locally and on GitHub Pages.
+theme: null # The site supplies its own layouts and styles.
 
 
 # Plugins
 plugins:
-  - jekyll-sitemap
   - jekyll-redirect-from
 
 
@@ -23,6 +26,13 @@ collections:
     permalink: /notes/:name/
 
 defaults:
+  # Jekyll looks up static files by URL (notes) and valid documents by
+  # source path (_notes). Never copy a note missing its front matter.
+  - scope:
+      path: "notes"
+      type: notes
+    values:
+      published: false
   - scope:
       path: ""
       type: notes
@@ -39,7 +49,12 @@ exclude:
   - package-lock.json
   - node_modules
   - eslint.config.mjs
+  - playwright.config.js
+  - playwright-report
+  - test-results
+  - CONTRIBUTING.md
   - _tests
+  - _tools
   - _posts/archive
   - assets/img/disk_info.png     # images used only by archived posts
   - assets/img/openCL.png

@@ -1,5 +1,6 @@
 featured:
   - name: Affice Draw
+    sketch: /assets/img/affice-draw.svg
     description: Handwrite a notebook or draft a Markdown post on iPad, iPhone, or Mac.
     tech: SwiftUI, PencilKit
     features:

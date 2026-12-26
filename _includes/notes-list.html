@@ -1,24 +1,39 @@
 {%- comment -%}
 Notes as a journal: the date on the left,
-the thought on the right; the date opens the note. A long note shows its
-first paragraph and "more".
+the thought on the right; the date opens the note. Bound even a single
+long paragraph. Jekyll counts a Chinese paragraph without spaces as one word.
 Parameters: notes (the notes to show, newest first), limit (optional).
 {%- endcomment -%}
-{%- assign limit = include.limit | default: 1000 -%}
+{%- assign limit = include.limit | default: include.notes.size -%}
 <ul class="journal">
     {%- for note in include.notes limit: limit %}
-    {%- assign words = note.content | strip_html | number_of_words %}
+    {%- capture language %}{% include lang.html text=note.content %}{% endcapture %}
+    {%- assign text = note.content | strip_html | normalize_whitespace %}
+    {%- assign words = text | number_of_words %}
+    {%- assign characters = 600 %}
+    {%- if language != empty %}{% assign characters = 180 %}{% endif %}
+    {%- comment %}
+    Keep inline formatting and absolute links. Headings and footnotes can
+    repeat IDs across notes, and relative URLs need the note's own base.
+    Ignore absolute attributes when checking the rendered Markdown.
+    {%- endcomment %}
+    {%- assign refs = note.content | remove: '="/' | remove: '="https://' | remove: '="http://' | remove: '="mailto:' %}
+    {%- assign shortened = false %}
+    {%- if words > 90 or text.size > characters or refs contains ' id=' or refs contains ' href=' or refs contains ' src=' %}
+        {%- assign shortened = true %}
+        {%- capture preview %}{% include note-summary.html note=note %}{% endcapture %}
+    {%- endif %}
     <li class="journal__entry">
-        <a class="journal__date" href="{{ note.url }}"><time datetime="{{ note.date | date_to_xmlschema }}">{{ note.date | date: '%b %-d, %Y' }}</time></a>
-        <div class="journal__text"{% include lang.html text=note.content %}>
-            {%- if words > 90 %}
-            {{ note.excerpt }}
+        <a class="journal__date" href="{{ note.url | escape }}"><time datetime="{{ note.date | date_to_xmlschema }}">{{ note.date | date: '%b %-d, %Y' }}</time></a>
+        <div class="journal__text"{{ language }}>
+            {%- if shortened %}
+            <p>{{ preview | truncatewords: 90, "…" | truncate: characters, "…" | escape_once }}</p>
             {%- else %}
             {{ note.content }}
             {%- endif %}
         </div>
-        {%- if words > 90 %}
-        <a class="journal__more" href="{{ note.url }}" aria-label="More of the note from {{ note.date | date: '%B %-d, %Y' }}">more →</a>
+        {%- if shortened %}
+        <a class="journal__more" href="{{ note.url | escape }}" aria-label="More of the note from {{ note.date | date: '%B %-d, %Y' }}">more →</a>
         {%- endif %}
     </li>
     {%- endfor %}

@@ -2,11 +2,12 @@
 layout: default
 format: notes
 title: Notes
+description: Short notes by Lei Zhang in English and Chinese, collected by date.
 permalink: /notes/
 ---
 <article>
     <h1 class="page-title">Notes</h1>
-    {%- assign notes = site.notes | sort: "date" | reverse %}
+    {%- include published-notes.html %}
     {%- if notes.size > 0 %}
     {% include notes-list.html notes=notes %}
     {%- else %}

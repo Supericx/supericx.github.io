@@ -2,6 +2,7 @@
 layout: default
 format: projects
 title: Projects
+description: Affice Draw, Berry Go, and HaoEd 2.0 by Lei Zhang. Find features, support, and privacy information for Affice Draw.
 ---
 <article>
     <h1 class="page-title">Projects</h1>
@@ -13,26 +14,33 @@ title: Projects
         <h2>Other projects</h2>
         {%- endif %}
         <div class="project-card{% unless project.description %} project-card--compact{% endunless %}" id="{{ project.name | slugify }}">
-            <h3>{{ project.name }}</h3>
+            {%- if project.sketch %}
+            <img class="project-sketch" src="{{ project.sketch | escape }}" alt="" width="184" height="126">
+            {%- endif %}
+            <h3>{{ project.name | escape }}</h3>
             {%- if project.description %}
-            <p>{{ project.description }}</p>
+            <p>{{ project.description | escape }}</p>
             {%- endif %}
             {%- if project.tech %}
-            <p>Built with {{ project.tech }}</p>
+            <p>Built with {{ project.tech | escape }}</p>
             {%- endif %}
             {%- if project.status %}
-            <p>{{ project.status }}</p>
-            <a href="mailto:supericzl@gmail.com?subject={{ project.name | uri_escape }}">Ask about {{ project.name }} →</a>
+            <p>{{ project.status | escape }}</p>
+            <a href="mailto:{{ site.email | escape }}?subject={{ project.name | url_encode | replace: '+', '%20' }}">Ask about {{ project.name | escape }} →</a>
             {%- endif %}
             {%- if project.features %}
             <ul>
                 {%- for feature in project.features %}
-                <li>{{ feature }}</li>
+                <li>{{ feature | escape }}</li>
                 {%- endfor %}
             </ul>
             {%- endif %}
             {%- if project.links %}
-            <p>{% for link in project.links %}<a href="{{ link.url }}">{{ link.title }}</a>{% unless forloop.last %} · {% endunless %}{% endfor %}</p>
+            <div class="project-links">
+                {%- for link in project.links %}
+                <a href="{{ link.url | escape }}">{{ link.title | escape }}</a>
+                {%- endfor %}
+            </div>
             {%- endif %}
         </div>
         {%- endfor %}

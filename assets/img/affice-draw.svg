@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 126" fill="none" stroke="#27446a" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-6 92 63)">
+        <!-- Cover, leaves and stitched gutter -->
+        <path d="M18 21Q58 14 85 29Q111 16 152 23L169 100Q122 92 87 107Q54 90 4 96Z" fill="#27446a" stroke-width="2"/>
+        <path d="M18 18Q61 12 85 26Q110 13 153 20L167 95Q123 88 87 104Q52 88 6 92Z" fill="#eee7d8" stroke-width="1.6"/>
+        <path d="M9 89Q55 85 85 101M89 101Q116 86 164 92M13 86Q55 84 81 97M95 96Q120 85 160 89" stroke-width=".9"/>
+        <path d="M22 14Q56 8 85 26Q113 8 149 16L162 87Q116 81 87 99Q59 80 10 87Z" fill="#fffaf0" stroke-width="1.8"/>
+        <path d="M85 26L87 98M81 27L83 93M89 27L91 93" stroke-width=".9" opacity=".75"/>
+        <path d="M75 91Q72 103 65 115L72 112 75 118Q80 103 81 95Z" fill="#a83f2d" stroke="#8e3928"/>
+        <!-- A sketch of the headland in the margin of the sea -->
+        <path d="M23 59Q31 54 38 56L45 51 48 53 50 52 57 57 66 59M23 60H74M23 63H54M27 66H41M45 66H58M64 64H71M37 70H45M51 69H62M59 73H73M22 74L30 73M33 76H38"/>
+        <path d="M24 59L30 56M29 59L34 56M34 59L39 56M39 59L46 54M45 59L50 55M51 59L54 57M57 59L58 58" stroke-width="1.4"/>
+        <path d="M42 53L43 40H48L49 53M42 40H49M44 39V36H47V39M42 36L45.5 33 49 36Z" fill="#fffaf0" stroke-width="1.5"/>
+        <path d="M43 44H48L48.4 48H42.6Z" fill="#a83f2d" stroke="none"/>
+        <path d="M26 34Q30 33 32 36Q34 33 38 34M57 41Q60 40 62 43Q64 40 68 41" stroke-width="1.5"/>
+        <circle cx="67" cy="52" r="4.6" fill="#c15b3b" stroke="none"/>
+        <!-- Notes on the facing page -->
+        <path d="M98 34Q106 24 103 33Q108 30 109 32L114 29Q116 32 123 28M98 38L127 32" stroke="#a83f2d" stroke-width="1.7"/>
+        <path d="M98 47Q101 42 101 46Q105 43 108 45L117 42 120 43 130 41M98 55L103 52 107 53Q110 50 115 52L123 50M99 63Q103 59 105 61L109 59 112 60 117 58M100 72L106 69 111 70 114 68M100 80Q107 75 112 77" stroke-width="1.35"/>
+    </g>
+    <!-- Pencil -->
+    <g transform="translate(118 75) rotate(-49)" stroke-width="1.6">
+        <path d="M0 0L13-5H87Q91-5 91 0T87 5H13Z" fill="#fffaf0"/>
+        <path d="M1 0L6-2V2ZM14-5L17-2 14 0 17 2 14 5H77V-5Z" fill="#27446a"/>
+        <path d="M18-2H75M19 2H73" stroke="#fffaf0" stroke-width=".9"/>
+        <path d="M82-5H87Q91-5 91 0T87 5H82Z" fill="#a83f2d"/>
+    </g>
+</svg>

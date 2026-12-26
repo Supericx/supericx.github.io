@@ -9,8 +9,12 @@
   url: /notes/
   section: note
 
+- title: projects
+  url: /projects/
+  section: project-page
+
 - title: about
   url: /me/
 
 - title: contact
-  url: mailto:supericzl@gmail.com
+  contact: true # Use site.email from _config.yml.

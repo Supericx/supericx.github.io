@@ -1,0 +1,93 @@
+.prose {
+    padding-top: $space-md;
+    font-family: $font-serif;
+    font-size: 1.0625rem;
+    line-height: $line-height-prose;
+    hyphens: auto;
+    // Only break longer words, and not on several lines in a row; narrow
+    // screens otherwise hyphenate almost every other line.
+    hyphenate-limit-chars: 7 3 3;
+    -webkit-hyphenate-limit-before: 3;
+    -webkit-hyphenate-limit-after: 3;
+    -webkit-hyphenate-limit-lines: 2;
+}
+@include above($bp-mobile) {
+    .prose { font-size: $font-prose; }
+}
+// Set like a printed page: blocks are spaced, but consecutive paragraphs run
+// on with an indent instead of a blank line.
+.prose > * + * { margin-top: 1.25em; }
+.prose p {
+    margin-bottom: 0;
+    text-wrap: pretty;
+}
+.prose p + p {
+    margin-top: 0;
+    text-indent: 1.5em;
+}
+// Chinese paragraphs are indented two characters.
+.prose p:lang(zh) + p:lang(zh) { text-indent: 2em; }
+// A line of links or facts above the text (language, effective date) is not
+// the first paragraph: set it in the site's monospace and don't let the
+// paragraph after it run on.
+.prose .page-meta {
+    color: var(--color-muted);
+    font-family: $font-mono;
+    font-size: 0.85em;
+}
+.prose .page-meta + p {
+    margin-top: 1.25em;
+    text-indent: 0;
+}
+.prose h1, .prose h2, .prose h3 {
+    margin-top: $space-xl;
+    margin-bottom: $space-md;
+    font-family: $font-mono;
+    font-size: calc(#{$font-base} * #{$font-scale});
+    font-weight: 700;
+    line-height: $line-height-heading;
+    letter-spacing: -0.01em;
+}
+.prose a { text-decoration: underline; }
+.prose ul { margin-left: $space-lg; list-style: circle; }
+.prose ol { margin-left: $space-lg; list-style: decimal; }
+.prose li { padding: $space-xs 0; }
+.prose blockquote {
+    padding-left: $space-md;
+    border-left: 3px solid var(--color-rule);
+}
+.prose img { max-width: 100%; height: auto; }
+.prose code {
+    padding: $space-xs;
+    border-radius: 3px;
+    background: var(--color-grey);
+    font-family: $font-mono;
+    font-size: 0.85em;
+    line-height: $line-height-tight;
+}
+.prose pre {
+    padding: $space-sm;
+    border-radius: 3px;
+    background: var(--color-code-bg);
+    line-height: $line-height-tight;
+    overflow-x: auto;
+}
+.prose pre code {
+    color: var(--color-code-fg);
+    background: none;
+}
+
+// ===================
+// ABOUT
+// ===================
+
+// The about page is reading text, in the serif, without the printed
+// page's indents.
+.about__content { margin-top: $space-lg; font: 1.1rem/1.6 $font-serif; }
+.about__content a { text-decoration: underline; }
+.colophon {
+    padding-top: $space-md;
+    border-top: 1px solid var(--color-rule);
+    color: var(--color-muted);
+    font: 0.95rem/1.5 $font-mono;
+}

@@ -1,0 +1,21 @@
+.projects__section h2 { margin: $space-xl 0 $space-sm; }
+.project-card {
+    padding: 1rem 0;
+    border-top: 1px solid var(--color-rule);
+    scroll-margin-top: $space-lg;
+}
+.project-card h3 {
+    margin-bottom: $space-sm;
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.project-card p { margin-bottom: $space-sm; }
+.project-card ul { margin: 0 0 $space-sm $space-md; list-style: circle; }
+.project-card li { padding: $space-xs 0; }
+.project-card a { text-decoration: underline; }
+.project-links { display: flex; flex-wrap: wrap; gap: 0 $space-lg; }
+.project-card--compact { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+.project-card--compact h3 { margin: 0; }
+.project-card--compact p { margin: 0; color: var(--color-muted); font-size: 0.96rem; }
+.project-card--compact a { grid-column: 1 / -1; justify-self: start; }

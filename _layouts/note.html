@@ -12,8 +12,10 @@ layout: default
     <footer class="note__footer">
         {% include share.html item=page %}
         <nav aria-label="More notes">
-            {%- if page.previous %}<a href="{{ page.previous.url }}">← older</a>{% endif %}
-            {%- if page.next %}<a href="{{ page.next.url }}">newer →</a>{% endif %}
+            {%- if page.previous %}<a href="{{ page.previous.url | escape }}">← older</a>{% endif %}
+            {%- if page.next %}
+                {%- if site.future or page.next.date <= site.time %}<a href="{{ page.next.url | escape }}">newer →</a>{% endif %}
+            {%- endif %}
         </nav>
     </footer>
 </article>

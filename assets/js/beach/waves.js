@@ -1,20 +1,16 @@
----
-# Jekyll stamps the build into the imports below, so a browser never
-# mixes modules from two versions of the site.
----
 /*
  * When each wave comes in and how big it is, straight ahead of the camera:
- * kept once, for the picture (WAVE_CLOCK, the GLSL at the head of glsl/surf.js)
+ * kept once, for the picture (WAVE_CLOCK, the GLSL at the head of render/glsl/surf.js)
  * and for the sound (surf-sound.js, the functions below).
  *
  * Waves are numbered from the start of the hour. Slow sines over the wave
  * number make them uneven without any state to keep, and wrap with the clock.
  */
-import { lerp, smoothstep } from './util.js?v={{ site.time | date: "%s" }}';
+import { lerp, smoothstep } from './math.js';
 
 export const SURF_PERIOD = 9;            // mean interval, seconds
 export const SURF_SPEED = 3;             // towards the shore, metres per second
-const WAVE_CYCLE = 400;                  // waves in an hour, when the clock wraps
+const WAVE_CYCLE = 3600 / SURF_PERIOD;   // waves in an hour, when the clock wraps
 const WAVE_ANGLE = 2 * Math.PI / WAVE_CYCLE;
 
 // Sums of sines, each [amplitude, turns in a cycle, phase].
@@ -44,6 +40,34 @@ export function waveSize(n) {
 
 export function breakPower(size) {
     return smoothstep(...BREAKS, size);
+}
+
+// How loud each part of the surf is now. Times are in seconds, distances
+// in metres.
+export function surfLevels(t) {
+    const atSand = t - 0.8 / SURF_SPEED;
+    let n = Math.round(atSand / SURF_PERIOD);
+    if (atSand < arrival(n)) n--;
+    // A short set can have a second crest breaking offshore before
+    // the first one reaches the sand. Include both in the roar.
+    let crash = 0;
+    for (let i = 1; i <= 2; i++) {
+        const next = waveSize(n + i);
+        const sinceBreak = t - arrival(n + i) + (6 + 10 * next) / SURF_SPEED;
+        if (sinceBreak > 0) {
+            const onset = 1 - Math.exp(-sinceBreak / 0.25);
+            crash = Math.max(crash, next * breakPower(next) * onset * (0.35 + 0.65 * Math.exp(-sinceBreak / 1.8)));
+        }
+    }
+    // The last wave rushes up the sand, then slides back with a fizz.
+    let size = waveSize(n);
+    const sinceShore = atSand - arrival(n);
+    // The last wave's roar dies away as it turns into the swash.
+    crash = Math.max(crash, size * breakPower(size) * 0.35 * Math.exp(-sinceShore / 0.8));
+    size *= 0.2 + 0.8 * breakPower(size);
+    const swash = size * (1 - Math.exp(-sinceShore / 0.15)) * Math.exp(-sinceShore / 1.2);
+    const fizz = size * Math.min(1, Math.max(0, (sinceShore - 0.8) / 0.8)) * Math.exp(-sinceShore / 2.5);
+    return { crash, swash, fizz };
 }
 
 // ---- the same for the picture

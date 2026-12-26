@@ -3,8 +3,12 @@ layout: default
 ---
 <article>
     {%- include back-link.html url="/posts/" label="posts" %}
-    <h1 class="page-title post__title">{{ page.title }}</h1>
-    <time class="post__date" datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%B %-d, %Y' }}</time>
+    <h1 class="page-title post__title">{{ page.title | escape }}</h1>
+    {%- assign minutes = content | strip_html | number_of_words | plus: 219 | divided_by: 220 %}
+    <p class="post__meta">
+        <time class="post__date" datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%B %-d, %Y' }}</time>
+        <span>{{ minutes | at_least: 1 }} min read</span>
+    </p>
 
     <div class="prose">
         {{ content }}
@@ -18,10 +22,10 @@ layout: default
     {%- if page.previous or page.next %}
     <nav class="post-nav" aria-label="More posts">
         {%- if page.previous %}
-        <a class="post-nav__prev" href="{{ page.previous.url }}"><span>← Older post</span>{{ page.previous.title }}</a>
+        <a class="post-nav__prev" href="{{ page.previous.url | escape }}"><span>← Older post</span>{{ page.previous.title | escape }}</a>
         {%- endif %}
         {%- if page.next %}
-        <a class="post-nav__next" href="{{ page.next.url }}"><span>Newer post →</span>{{ page.next.title }}</a>
+        <a class="post-nav__next" href="{{ page.next.url | escape }}"><span>Newer post →</span>{{ page.next.title | escape }}</a>
         {%- endif %}
     </nav>
     {%- endif %}

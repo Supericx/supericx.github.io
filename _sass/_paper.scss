@@ -1,0 +1,85 @@
+.wrapper {
+    max-width: 600px;
+    margin: auto;
+    padding: #{"min(1rem, 5vw)"};
+}
+@include above($bp-mobile) {
+    .wrapper { padding: clamp(1.5rem, 6vh, 4rem) $space-lg; }
+}
+@include above($bp-tablet) {
+    .wrapper { max-width: 720px; }
+}
+
+// A sheet of letter paper floating in front of the scene. Background layers,
+// top to bottom: light falling from above, the slight bend of the sheet
+// (edges a touch darker), the scene's light color (set by start.js: warm at
+// golden hour, cool and dim at night), embossed grain, and faint mottling.
+$paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeConvolveMatrix order='3' kernelMatrix='-1 -1 0 -1 0 1 0 1 1' bias='.5' edgeMode='wrap' preserveAlpha='true'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='.15' intercept='.925'/%3E%3CfeFuncG type='linear' slope='.17' intercept='.915'/%3E%3CfeFuncB type='linear' slope='.205' intercept='.8975'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23g%29'/%3E%3C/svg%3E");
+$paper-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .46 0 0 0 0 .33 0 0 0 .32 -.135'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23m%29'/%3E%3C/svg%3E");
+.paper {
+    position: relative;
+    overflow-wrap: anywhere;
+    padding: $space-xl clamp(1.1rem, 6vw, 2rem);
+    border-radius: 2px 3px 42px 2px / 3px 2px 6px 2px;
+    background-color: var(--color-paper);
+    background-image:
+        linear-gradient(172deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 35%, tint(umber, 0.05)),
+        linear-gradient(90deg, tint(umber, 0.05), tint(umber, 0) 7% 93%, tint(umber, 0.06)),
+        linear-gradient(var(--paper-light, #fff), var(--paper-light, #fff)),
+        $paper-grain,
+        $paper-mottle;
+    background-size: 100% 100%, 100% 100%, 100% 100%, 300px 300px, 640px 640px;
+    background-blend-mode: normal, normal, multiply, multiply, normal;
+    // Ink sits slightly into the paper rather than on top of it.
+    text-shadow: 0 0 0.35px tint(ink, 0.16);
+    // The edge catches light along the top; the drop shadow falls away from
+    // the sun or moon (start.js sets --paper-shadow-x).
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.7),
+        inset 1px 0 0 rgba(255, 255, 255, 0.52),
+        inset -1px -1px 0 tint(umber, 0.09),
+        0 1px 0 var(--color-paper-edge),
+        0 2px 2px tint(shadow, 0.17),
+        calc(var(--paper-shadow-x, 0px) * 0.3) 4px 10px tint(shadow, 0.12),
+        var(--paper-shadow-x, 0px) 22px 50px tint(shadow, 0.22);
+}
+.paper:focus { outline: none; }
+
+// A second leaf and a contact shadow under the lifted corner.
+.sheet {
+    position: relative;
+    isolation: isolate;
+}
+.sheet::before, .sheet::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+}
+.sheet::before {
+    inset: 3px -4px -6px 6px;
+    border-radius: 2px 2px 12px 3px / 2px 3px 5px 2px;
+    background: linear-gradient(135deg, var(--color-paper), var(--color-leaf));
+    box-shadow: 0 1px 0 var(--color-paper-edge), var(--paper-shadow-x, 0px) 9px 24px tint(shadow, 0.18);
+}
+.sheet::after {
+    right: 8px;
+    bottom: 7px;
+    width: 55%;
+    height: 24px;
+    border-radius: 50%;
+    transform: rotate(-1.8deg);
+    box-shadow: 3px 9px 7px tint(shadow, 0.32);
+}
+@include above($bp-mobile) {
+    .paper { padding: 2.75rem clamp(3rem, 6vw, 5.25rem) 3rem; }
+    .sheet--post .paper, .sheet--project-page .paper { padding-bottom: 4rem; }
+    .sheet--about, .sheet--notes { max-width: 39rem; margin: auto; }
+    .sheet--about .paper, .sheet--notes .paper { padding-inline: 3.5rem; }
+    // Shorter sheets: the leaf underneath turns slightly about its top edge.
+    .sheet--home::before, .sheet--posts::before, .sheet--about::before,
+    .sheet--notes::before, .sheet--note::before {
+        transform-origin: top center;
+        transform: rotate(-0.28deg);
+    }
+}

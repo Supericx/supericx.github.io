@@ -1,59 +1,27 @@
-/*
- * Header navigation, the scene panel and zen mode.
- *
- * - Below 600px the header's links fold into a menu (a popover) under a
- *   button that names the current page.
- * - The sun button opens the scene panel: pick the scene (auto follows local
- *   time) and the weather (auto changes daily), turn the surf sound on or
- *   off, or go into zen mode.
- * - Zen mode puts the page away and leaves the beach. A small dock appears
- *   while the pointer moves and fades, with the cursor, when it rests.
- *   Esc or "Back to page" returns.
- */
+// The header menu works natively. Add positioning, scene controls and
+// Zen mode here, keeping the sound and graphics independently optional.
 const root = document.documentElement;
 const panel = document.getElementById('scene-panel');
 const dock = document.querySelector('.zen-dock');
 const sceneButton = document.querySelector('.scene-button');
 const menuButton = document.querySelector('.menu-button');
 const links = document.getElementById('site-links');
-const beach = window.Beach;
-const sound = window.SurfSound;
+const wrapper = document.querySelector('.wrapper');
 
 function each(selector, callback) {
     document.querySelectorAll(selector).forEach(callback);
 }
 
-// ---- the menu on phones
-
-const compact = matchMedia('(max-width: 599.98px)');
-
-// The menu button names the current page (pages.js moves aria-current).
-function labelMenu() {
-    const current = links.querySelector('[aria-current]');
-    const label = current ? current.textContent.trim() : 'Menu';
-    menuButton.querySelector('span').textContent = label;
-    menuButton.setAttribute('aria-label', current ? label + ', open navigation menu' : label);
+// Back changes the URL before the next sheet has arrived. Dismiss any
+// controls opened during the fetch when the destination is ready, too.
+function onNavigation(dismiss) {
+    addEventListener('popstate', dismiss);
+    document.addEventListener('paper:change', dismiss);
 }
-
-function layout() {
-    const fold = compact.matches && 'showPopover' in links;
-    links.toggleAttribute('popover', fold);
-    links.classList.toggle('glass', fold);
-    menuButton.hidden = !fold;
-    labelMenu();
-}
-
-layout();
-compact.addEventListener('change', layout);
-new MutationObserver(labelMenu).observe(links, {
-    subtree: true, attributes: true, attributeFilter: ['aria-current']
-});
-links.addEventListener('click', event => {
-    if (event.target.closest('a') && links.matches(':popover-open')) links.hidePopover();
-});
 
 // Popovers open just under their button, kept inside the window.
 function anchor(popup, trigger) {
+    let openedAt;
     function place() {
         if (!popup.matches(':popover-open')) return;
         const button = trigger.getBoundingClientRect();
@@ -65,45 +33,85 @@ function anchor(popup, trigger) {
     function close() {
         if (popup.matches(':popover-open')) popup.hidePopover();
     }
+    // WebKit can open a menu before focus scrolls its trigger into view.
+    // Anchor it once the trigger is visible. Later scrolling dismisses it.
+    function rememberPosition() {
+        const { top, bottom } = trigger.getBoundingClientRect();
+        openedAt = top < 0 || bottom > innerHeight ? null : scrollY;
+    }
+    popup.addEventListener('beforetoggle', event => {
+        if (event.newState === 'open') rememberPosition();
+    });
     popup.addEventListener('toggle', place);
+    place();
+    // The pause control can appear while the panel is already open.
+    if (window.ResizeObserver) new ResizeObserver(place).observe(popup);
     addEventListener('resize', place);
-    addEventListener('scroll', close, { passive: true });
-    addEventListener('popstate', close);
+    addEventListener('scroll', () => {
+        if (!popup.matches(':popover-open')) return;
+        if (openedAt === null) {
+            rememberPosition();
+            place();
+        } else if (scrollY !== openedAt) close();
+    }, { passive: true });
+    onNavigation(close);
 }
-anchor(links, menuButton);
+if ('showPopover' in links) anchor(links, menuButton);
 
 // ---- the scene panel
 
 if ('showPopover' in panel) {
+    panel.hidden = false;
     sceneButton.hidden = false;
     anchor(panel, sceneButton);
-} else {
-    panel.hidden = true;
 }
 
-function press(selector, key, value) {
-    each(selector, button => button.setAttribute('aria-pressed', String(button.dataset[key] === value)));
+function connectPresets(key, current, choose) {
+    const buttons = document.querySelectorAll('button[data-' + key + ']');
+    function reflect(value) {
+        for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset[key] === value));
+    }
+    for (const button of buttons) button.addEventListener('click', () => choose(button.dataset[key]));
+    document.addEventListener('beach:' + key, event => reflect(event.detail));
+    reflect(current);
 }
 
-if (beach) {
-    each('[data-scene]', button => button.addEventListener('click', () => beach.setScene(button.dataset.scene)));
-    each('[data-weather]', button => button.addEventListener('click', () => beach.setWeather(button.dataset.weather)));
-    document.addEventListener('beach:scene', event => press('[data-scene]', 'scene', event.detail));
-    document.addEventListener('beach:weather', event => press('[data-weather]', 'weather', event.detail));
-    press('[data-scene]', 'scene', beach.scene());
-    press('[data-weather]', 'weather', beach.weather());
-} else {
-    // No WebGL: the CSS gradient can't change, so offer no choice.
-    each('.scene-options, .scene-panel__label', element => { element.hidden = true; });
+function connectBeach(beach) {
+    connectPresets('scene', beach.scene(), beach.setScene);
+    connectPresets('weather', beach.weather(), beach.setWeather);
+    function showPause() {
+        each('[data-pause]', button => {
+            button.textContent = beach.paused() ? 'Play waves' : 'Pause waves';
+        });
+    }
+    each('[data-pause]', button => button.addEventListener('click', () => beach.setPaused(!beach.paused())));
+    document.addEventListener('beach:paused', showPause);
+    showPause();
 }
 
-if (sound) {
-    const showSound = isOn => each('[data-sound]', button => button.setAttribute('aria-pressed', String(isOn)));
-    each('[data-sound]', button => button.addEventListener('click', sound.toggle));
-    document.addEventListener('surf:sound', event => showSound(event.detail));
-    showSound(sound.isOn());
-} else {
-    each('[data-sound]', button => { button.hidden = true; });
+// A failed download leaves just that feature hidden. Start the menu and the
+// two optional modules independently, even on a slow connection.
+const presets = '.scene-options, .scene-panel__label, [data-pause]';
+each(presets + ', [data-sound]', button => { button.hidden = true; });
+let activeBeach;
+import('./beach/start.js').then(({ beach }) => {
+    activeBeach = beach;
+    connectBeach(beach);
+    each(presets, element => { element.hidden = false; });
+}, error => console.warn('Beach controls unavailable', error));
+
+if ('showPopover' in panel) {
+    import('./surf-sound.js').then(({ createSurfSound }) => {
+        const sound = createSurfSound({
+            rainLevel: () => activeBeach?.rain() ?? 0,
+            onChange: on => each('[data-sound]', button => button.setAttribute('aria-pressed', String(on)))
+        });
+        if (!sound) return;
+        each('[data-sound]', button => {
+            button.addEventListener('click', sound.toggle);
+            button.hidden = false;
+        });
+    }, error => console.warn('Surf sound unavailable', error));
 }
 
 // ---- zen mode
@@ -120,13 +128,15 @@ function wake(event) {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
         // Stay while the pointer is on the dock or it's in use from the keyboard.
-        if (dock.matches(':hover') || dock.querySelector(':focus-visible')) wake();
+        if ((matchMedia('(hover: hover)').matches && dock.matches(':hover')) || dock.querySelector(':focus-visible')) wake();
         else root.classList.add('zen-idle');
     }, IDLE_MS);
 }
 
 function enterZen() {
     if (panel.matches(':popover-open')) panel.hidePopover();
+    wrapper.inert = true;
+    dock.inert = false;
     root.classList.add('zen');
     wake();
     WAKE_EVENTS.forEach(type => addEventListener(type, wake, true));
@@ -135,6 +145,8 @@ function enterZen() {
 
 function exitZen() {
     if (!root.classList.contains('zen')) return;
+    dock.inert = true;
+    wrapper.inert = false;
     root.classList.remove('zen', 'zen-idle');
     clearTimeout(idleTimer);
     WAKE_EVENTS.forEach(type => removeEventListener(type, wake, true));
@@ -146,6 +158,4 @@ each('[data-zen-exit]', button => button.addEventListener('click', exitZen));
 addEventListener('keydown', event => {
     if (event.key === 'Escape') exitZen();
 });
-// pages.js keeps the header across pages: reveal the destination even when
-// the reader goes Back from zen mode.
-addEventListener('popstate', exitZen);
+onNavigation(exitZen);

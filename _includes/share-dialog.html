@@ -1,14 +1,14 @@
-<dialog class="share-dialog" aria-labelledby="share-heading" aria-describedby="share-title">
+<dialog class="share-dialog" aria-labelledby="share-heading" aria-describedby="share-title" hidden>
     <form method="dialog">
         <h2 id="share-heading">Share</h2>
-        <button type="submit" aria-label="Close" autofocus>×</button>
+        <button type="submit" aria-label="Close">×</button>
     </form>
     <p id="share-title"></p>
     <input type="text" aria-label="Link to share" readonly>
     <div class="share-actions">
-        <button type="button" data-copy>Copy link</button>
+        <button type="button" data-copy autofocus>Copy link</button>
         <a data-email>Email</a>
-        <button type="button" data-native hidden>More…</button>
+        <button type="button" data-native aria-label="More sharing options" hidden>More…</button>
     </div>
     <div role="status"></div>
 </dialog>

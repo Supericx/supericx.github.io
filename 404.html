@@ -1,10 +1,21 @@
 ---
 layout: default
 title: Page Not Found
+description: This page could not be found. Browse Lei Zhang’s recent posts, notes, or projects.
 permalink: /404.html
+sitemap: false
 ---
 <article>
     {%- include back-link.html %}
-    <h1 class="page-title">404: Page Not Found</h1>
-    <p>Sorry, the page you're looking for doesn't exist.</p>
+    <h1 class="page-title">404 · Page not found</h1>
+    <p class="prose">This link may be out of date. Browse the <a href="/posts/">post archive</a>, <a href="/notes/">notes</a> or <a href="/projects/">projects</a>.</p>
+
+    {%- if site.posts.size > 0 %}
+    <section class="home-section" aria-labelledby="recent-posts">
+        <div class="section-head">
+            <h2 id="recent-posts">Recent posts</h2>
+        </div>
+        {% include post-list.html posts=site.posts limit=3 %}
+    </section>
+    {%- endif %}
 </article>

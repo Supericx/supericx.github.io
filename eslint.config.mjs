@@ -1,25 +1,18 @@
-// Catches mistakes and keeps one way of writing things; npm test runs it,
-// and npx eslint --fix . corrects most of the style.
 import js from '@eslint/js';
 import globals from 'globals';
 
-// Jekyll's front matter isn't JavaScript: blank it, keeping every position.
-const jekyll = {
-    processors: {
-        'front-matter': {
-            preprocess: text => [text.replace(/^---\n[\s\S]*?\n?---\n/, front => front.replace(/[^\n]/g, ' '))],
-            postprocess: messages => messages.flat(),
-            supportsAutofix: true
-        }
-    }
-};
-
 export default [
-    { ignores: ['_site/', 'vendor/', 'assets/js/vendor/'] },
+    { ignores: ['_site/', 'vendor/', 'assets/js/vendor/', '.jekyll-cache/', 'test-results/', 'playwright-report/'] },
     js.configs.recommended,
     {
         rules: {
             'arrow-body-style': 'error',
+            'eqeqeq': 'error',
+            'no-promise-executor-return': 'error',
+            'no-return-assign': 'error',
+            'no-shadow': 'error',
+            'no-throw-literal': 'error',
+            'no-unused-expressions': 'error',
             'no-var': 'error',
             'object-shorthand': 'error',
             'prefer-arrow-callback': 'error',
@@ -28,13 +21,16 @@ export default [
         }
     },
     {
-        files: ['assets/js/**/*.js'],
-        plugins: { jekyll },
-        processor: 'jekyll/front-matter',
+        files: ['assets/js/**/*.js', '_includes/*.js'],
         languageOptions: { globals: globals.browser }
     },
     {
-        files: ['_tests/*.cjs'],
-        languageOptions: { globals: { ...globals.node, ...globals.browser } }
+        files: ['*.config.*', '_tools/*.js', '_tests/**/*.js'],
+        languageOptions: { globals: globals.node }
+    },
+    {
+        // Functions passed to Playwright's page.evaluate execute in a browser.
+        files: ['_tests/browser/*.js', '_tools/render-beach.js'],
+        languageOptions: { globals: globals.browser }
     }
 ];

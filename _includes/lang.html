@@ -2,7 +2,7 @@
 A lang attribute for text mostly in Chinese (the page is marked as English),
 so it gets a Chinese voice and Chinese letterforms; nothing for other text.
 Chinese characters are counted by their first UTF-8 byte, E4 to E9.
-Parameter: text.
+Parameters: text, xml (use xml:lang in Atom feeds).
 {%- endcomment -%}
 {%- assign plain = include.text | strip_html | strip -%}
 {%- assign encoded = plain | url_encode -%}
@@ -13,4 +13,4 @@ Parameter: text.
     {%- assign chinese = chinese | plus: parts.size | minus: 1 -%}
 {%- endfor -%}
 {%- assign half = plain.size | divided_by: 2 -%}
-{%- if chinese > half %} lang="zh-Hans"{% endif -%}
+{%- if chinese > half %} {% if include.xml %}xml:{% endif %}lang="zh-Hans"{% endif -%}

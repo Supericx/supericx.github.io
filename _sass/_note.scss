@@ -1,0 +1,54 @@
+// Smaller than a letter sheet, with faint blue rules under the lines and a
+// red one under the date.
+.sheet--note {
+    --card-rule: rgba(70, 110, 190, 0.2);
+    --card-margin: rgba(200, 70, 70, 0.45);
+    max-width: 36rem;
+    margin: 0 auto;
+}
+.sheet--note .paper { padding-inline: $space-lg; }
+.note__date {
+    margin: $space-md calc(-1 * #{$space-lg}) 0;
+    padding: 0 $space-lg $space-xs;
+    border-bottom: 1px solid var(--card-margin);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+// (.prose.note__text: these must win over the general .prose rules below.)
+.prose.note__text {
+    margin-top: 0.9em;
+    padding-top: 0;
+    // One rule per line of text: the gradient repeats at the line height,
+    // shifted up so each rule lies just under the baseline.
+    background-image: repeating-linear-gradient(transparent 0, transparent calc(#{$line-height-prose}em - 1px),
+        var(--card-rule) calc(#{$line-height-prose}em - 1px), var(--card-rule) #{$line-height-prose}em);
+    background-origin: content-box;
+    background-position: 0 -0.42em;
+    min-height: #{$line-height-prose * 4}em;
+}
+// Chinese characters reach a little below the baseline.
+.prose.note__text:lang(zh) { background-position-y: -0.3em; }
+// Keep the text on the rules: no gaps between paragraphs, just indents.
+.prose.note__text > * + * { margin-top: 0; }
+.note__footer, .note__footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: $space-md;
+}
+.note__footer {
+    margin-top: $space-lg;
+    font-size: 0.94rem;
+}
+@include above($bp-mobile) {
+    .sheet--note .paper {
+        aspect-ratio: 5 / 3;
+        padding: 2.25rem 3rem 2rem;
+    }
+    .note__date {
+        margin-inline: -3rem;
+        padding-inline: 3rem;
+    }
+}

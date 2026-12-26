@@ -4,13 +4,13 @@
 
 // Smoked frosted glass in front of the beach: it dims and softens the scene
 // behind it without boosting colour (that turns plastic). A 1px rim catches
-// the light on the side the sun or moon is on (--sun-x, set by main.js).
+// the light on the side the sun or moon is on (--sun-x, set by start.js).
 // Text is set in the paper's typeface, in the paper's colour.
 .glass {
     position: relative;
     isolation: isolate;
     color: var(--color-paper);
-    background: tint(smoke, 0.34);
+    background: tint(smoke, 0.56);
     -webkit-backdrop-filter: blur(14px) brightness(0.82);
     backdrop-filter: blur(14px) brightness(0.82);
     border-radius: $radius-glass;
@@ -58,6 +58,7 @@
 .header__bar {
     display: flex;
     flex: 1;
+    min-width: 0;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
@@ -83,10 +84,11 @@
     text-decoration-thickness: 1px;
     text-underline-offset: 0.3em;
 }
-.site-links:not([popover]) { display: flex; }
-.site-links:not([popover]) a { padding: 0 0.7rem; }
+.site-links:not([popover]) { display: flex; flex-wrap: wrap; }
+.site-links:not([popover]) a { padding: 0 0.66rem; }
 .site-links svg { opacity: 0.7; }
-.menu-button { display: inline-flex; align-items: center; gap: 4px; }
+.menu-button { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.menu-button span { overflow-wrap: anywhere; }
 .menu-button svg { transition: rotate 0.2s; }
 .menu-button:has(+ :popover-open) svg { rotate: 180deg; }
 
@@ -94,34 +96,40 @@
 .header .scene-button {
     flex: none;
     width: 52px;
+    height: 52px;
     padding: 0;
+    border: 0;
+    cursor: pointer;
+}
+// Reserve the button's space without making it visible or focusable.
+.scene-button.is-loading[hidden] {
+    display: block !important;
+    visibility: hidden;
 }
 .scene-button svg { width: 24px; height: 24px; }
-// Keep its place in the bar until the script reveals it.
-@media (scripting: enabled) {
-    .header .scene-button[hidden] { display: inline-flex !important; visibility: hidden; }
+@include below($bp-tablet) {
+    .site-links:not([popover]) a { padding-inline: 0.42rem; }
 }
 
 @include below($bp-mobile) {
     .header { margin-bottom: $space-md; }
-    .header__bar { padding-left: 1rem; }
-    // Without popovers or scripting every link stays in the bar.
-    .site-links:not([popover]) { flex-wrap: wrap; }
-    .site-links:not([popover]) a { padding: 0 0.4rem; }
-    // With both, controls.js folds them into a menu. Start folded, so the
-    // page doesn't jump when the script runs.
-    @media (scripting: enabled) {
-        @supports #{"selector(:popover-open)"} {  // (interpolated: older Sass cannot read selector())
-            .site-links:not([popover]) { display: none; }
-            .header .menu-button[hidden] { display: inline-flex !important; }
-        }
+    .header__bar { padding-left: #{"min(1rem, 5vw)"}; }
+    .header nav { min-width: 0; }
+}
+@include below($bp-small) {
+    // Keep a short final row of links together in the script-free header.
+    .site-links:not([popover]) {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        overflow-wrap: anywhere;
     }
+    .site-links:not([popover]) a { padding-inline: 0; }
 }
 
 // ---- menus that open from the header
 
-// Placed under their button by controls.js. Over the paper they need
-// denser smoke so the print behind stays quiet.
+// Use an opaque surface over the paper. WebKit can composite a top-layer
+// popover without blurring the text beneath it.
 .site-links[popover], .scene-panel {
     position: fixed;
     inset: auto;
@@ -133,7 +141,9 @@
     margin: 0;
     padding: $space-sm;
     border: 0;
-    background: tint(smoke, 0.78);
+    background: linear-gradient(150deg, rgba(255, 255, 255, 0.075), transparent), tint(smoke);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     opacity: 0;
     translate: 0 -6px;
     transition: opacity 0.16s, translate 0.16s, display 0.16s allow-discrete, overlay 0.16s allow-discrete;
@@ -148,7 +158,13 @@
         translate: 0 -6px;
     }
 }
-.site-links[popover] { width: 13rem; }
+// The native menu has a usable position even before controls.js anchors it.
+.site-links[popover] {
+    width: 13rem;
+    top: 4.75rem;
+    left: #{"max(1rem, 100% - 14rem)"};
+    max-height: calc(100dvh - 5.5rem);
+}
 .site-links[popover] a {
     display: flex;
     justify-content: space-between;
@@ -163,11 +179,20 @@
     opacity: 0.75;
 }
 .scene-options {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     font-size: 0.875rem;
 }
+// Keep even the longest labels together as the text size increases.
+.scene-options button {
+    flex: 1;
+    min-width: #{"min(100%, 3.7em)"};
+    max-width: 33.333%;
+    padding-inline: 3px;
+    overflow-wrap: anywhere;
+}
+.scene-options button[aria-pressed="true"] { box-shadow: inset 0 -2px currentColor; }
 .scene-options + .scene-panel__label { margin-top: $space-md; }
 .scene-panel [data-scene] {
     display: grid;
@@ -184,11 +209,11 @@
         linear-gradient(var(--sky, #508ac6), var(--horizon, #bddafa) 62%, #5c8ca8 63%, #2f6582);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
 }
-[data-scene="auto"] .sky-sample { background: linear-gradient(100deg, #232946 50%, #f9fafc 51%); }
-[data-scene="dawn"] .sky-sample { --sky: #998ebf; --horizon: #f5bbab; }
-[data-scene="golden"] .sky-sample { --sky: #ef9756; --horizon: #ffda89; }
-[data-scene="dusk"] .sky-sample { --sky: #564777; --horizon: #dd8a67; }
-[data-scene="night"] .sky-sample { --sky: #10142b; --horizon: #3f5487; }
+button[data-scene="auto"] .sky-sample { background: linear-gradient(100deg, #232946 50%, #f9fafc 51%); }
+button[data-scene="dawn"] .sky-sample { --sky: #998ebf; --horizon: #f5bbab; }
+button[data-scene="golden"] .sky-sample { --sky: #ef9756; --horizon: #ffda89; }
+button[data-scene="dusk"] .sky-sample { --sky: #564777; --horizon: #dd8a67; }
+button[data-scene="night"] .sky-sample { --sky: #10142b; --horizon: #3f5487; }
 .scene-panel__row {
     display: flex;
     flex-wrap: wrap;
@@ -201,6 +226,13 @@
     display: inline-flex;
     align-items: center;
     gap: $space-sm;
+}
+html:not(.has-beach) [data-pause] { display: none; }
+.has-beach .scene-panel [data-zen] {
+    width: 100%;
+    justify-content: center;
+    margin-top: $space-xs;
+    background-color: rgba(255, 255, 255, 0.09);
 }
 // The sound button reads as a switch.
 [data-sound]::after {
@@ -215,7 +247,8 @@
     background: radial-gradient(circle at 21px 50%, var(--color-paper) 6px, transparent 7px) #3f8f62;
 }
 @include below($bp-small) {
-    .scene-options { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+    .scene-options button[data-scene] { flex-basis: 30%; }
+    .glass .scene-panel__row button { padding-inline: 5px; font-size: 0.9375rem; }
 }
 
 // ---- zen mode: the page is put away and a dock recedes when idle
@@ -254,6 +287,7 @@ html.zen .sheet { transform: translateY(48px) scale(0.98); }
     transform: translate(-50%, 12px);
     transition: opacity 0.5s ease, transform 0.5s ease, visibility 0s linear 0.5s;
 }
+.zen-dock .scene-options button { padding-inline: 9px; }
 .zen-dock:focus { outline: none; }
 html.zen .zen-dock {
     visibility: visible;
@@ -269,9 +303,12 @@ html.zen-idle .zen-dock {
     transition-duration: 1.2s;
 }
 html.zen-idle, html.zen-idle * { cursor: none; }
+@include above($bp-mobile) {
+    .zen-dock .scene-options button { min-width: 4.5em; }
+}
 @include below($bp-mobile) {
     .zen-dock .scene-options { width: 100%; }
-    .zen-dock button { padding-inline: 4px; }
+    .zen-dock button, .zen-dock .scene-options button { padding-inline: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

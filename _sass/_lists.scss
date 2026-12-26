@@ -1,0 +1,131 @@
+// Laid out like a table of contents: letterpress headings, fine rules and
+// blue-ink entries, all in the site's monospace.
+.home-section + .home-section { margin-top: 1.45rem; }
+.section-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 $space-sm;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--color-rule);
+}
+.section-head h2, .projects__section h2 {
+    margin-bottom: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+.section-head a { font-size: 0.94rem; }
+
+.project-preview { display: flow-root; padding-block: 10px; }
+.project-sketch {
+    float: right;
+    width: 25%;
+    max-width: 9rem;
+    height: auto;
+    margin: 0 0 $space-xs $space-md;
+    mix-blend-mode: multiply;
+}
+.project-preview strong, .project-card:not(.project-card--compact) h3 {
+    display: block;
+    margin-bottom: $space-sm;
+    font-size: clamp(1.45rem, 3vw, 1.75rem);
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+}
+.project-preview span {
+    display: block;
+    color: var(--color-fg);
+    line-height: 1.5;
+    text-wrap: balance;
+}
+
+.toc__row {
+    display: flex;
+    align-items: center;
+    gap: $space-sm;
+    min-height: 44px;
+}
+.toc__title { font-size: 1.0625rem; }
+.toc__leader {
+    flex: 1;
+    min-width: 10px;
+    border-bottom: 2px dotted var(--color-leader);
+    transform: translateY(0.18em);
+}
+.toc .date, .journal__date {
+    color: var(--color-muted);
+    font-size: 0.94rem;
+    white-space: nowrap;
+}
+.toc__summary {
+    margin: 0 0 $space-sm;
+    font-size: 0.94rem;
+    text-wrap: pretty;
+}
+.project-preview:hover, .toc__row:hover { text-decoration: none; }
+.project-preview:hover strong, .toc__row:hover .toc__title { text-decoration: underline; }
+.toc__row, .project-preview, .journal__entry { border-radius: 3px; }
+@media (hover: hover) {
+    .toc__row:hover, .project-preview:hover, .journal__entry:hover {
+        background-color: var(--ink-wash);
+        box-shadow: 7px 0 var(--ink-wash), -7px 0 var(--ink-wash);
+    }
+}
+
+// The archive is grouped by year.
+.archive-year { margin-top: $space-lg; }
+.archive-year h2 {
+    margin-bottom: $space-xs;
+    border-bottom: 1px solid var(--color-rule);
+    color: var(--color-thread);
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+// Notes as a journal. The date links to the note and covers the entry;
+// links inside the note stay usable above it.
+.journal__entry {
+    position: relative;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    align-items: baseline;
+    gap: 14px;
+    padding-block: 12px;
+}
+.journal__entry + .journal__entry { border-top: 1px dotted var(--color-leader); }
+.journal__date:hover { text-decoration: none; }
+.journal__date::after { content: ""; position: absolute; inset: 0; }
+.journal__date:focus-visible { outline: none; }
+.journal__date:focus-visible::after { outline: 2px solid var(--color-link); outline-offset: 1px; }
+.journal__text { text-wrap: pretty; }
+.journal__text:lang(zh) { text-wrap: balance; }
+.journal__text img { max-width: 100%; height: auto; }
+.journal__text p { margin-bottom: 0; }
+.journal__text p + p { margin-top: $space-xs; }
+.journal__text a, .journal__more { position: relative; z-index: 1; }
+.journal__text a { text-decoration: underline; }
+.journal__more { grid-column: 2; justify-self: start; font-size: 0.94rem; }
+
+// Stack dates when the list has little room, including at larger text sizes.
+.toc, .journal { container-type: inline-size; }
+@mixin stack-entries {
+    .toc__row {
+        display: block;
+        padding-block: 6px;
+        line-height: 1.32;
+    }
+    .toc__leader { display: none; }
+    .toc .date { display: block; }
+    .journal__entry { grid-template-columns: 1fr auto; gap: 4px 0; }
+    .journal__date { white-space: normal; }
+    .journal__text { grid-column: 1 / -1; grid-row: 2; }
+    .journal__more { grid-row: 1; margin-left: $space-sm; }
+}
+@container (max-width: 23rem) { @include stack-entries; }
+@include below($bp-mobile) {
+    .home-section + .home-section { margin-top: $space-md; }
+    .section-head h2 { font-size: 1.125rem; }
+    .project-sketch { width: 29%; margin-left: $space-sm; }
+    @include stack-entries;
+}

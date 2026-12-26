@@ -5,39 +5,53 @@ const url = dialog.querySelector('input');
 const title = dialog.querySelector('#share-title');
 const status = dialog.querySelector('[role="status"]');
 const native = dialog.querySelector('[data-native]');
+const copy = dialog.querySelector('[data-copy]');
 
-let excerpt;
+let item;
 
-function showMenu() {
-    if (!dialog.open) dialog.showModal();
+// A fragment jump can leave the original button connected, and a slow
+// history request can leave it clickable until the new page arrives.
+function dismiss() {
+    item = null;
+    if (dialog.open) dialog.close();
 }
+addEventListener('popstate', dismiss, { capture: true });
+document.addEventListener('paper:change', dismiss);
 
-async function systemShare() {
+async function systemShare(button) {
+    // A native sheet can finish after Back, or after a different article
+    // has been shared. Don't reopen or close a newer dialog.
+    const data = item;
     try {
-        await navigator.share({title: title.textContent, text: excerpt, url: url.value});
-        dialog.close();
+        await navigator.share(data);
+        if (item === data && dialog.open) dialog.close();
     } catch (error) {
-        // Dismissing the native sheet is intentional. Other errors still
-        // leave the reader with a usable link.
-        if (error.name !== 'AbortError') showMenu();
+        if (error.name === 'AbortError' || item !== data || !button.isConnected) return;
+        native.hidden = true;
+        if (button !== native) dialog.showModal();
+        else if (dialog.open) {
+            copy.focus();
+            status.textContent = 'Sharing unavailable. Copy the link or send an email.';
+        }
     }
 }
 
 document.addEventListener('click', event => {
     const button = event.target.closest('[data-share-url]');
     if (!button) return;
-    url.value = button.dataset.shareUrl;
-    title.textContent = button.dataset.shareTitle;
-    excerpt = button.dataset.shareText;
+    const { shareTitle, shareText, shareUrl } = button.dataset;
+    item = { title: shareTitle, text: shareText, url: shareUrl };
+    url.value = item.url;
+    title.textContent = item.title;
     status.textContent = '';
-    dialog.querySelector('[data-email]').href = 'mailto:?subject=' +
-        encodeURIComponent(title.textContent) + '&body=' + encodeURIComponent(url.value);
-    native.hidden = !navigator.share;
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) systemShare();
-    else showMenu();
+    dialog.querySelector('[data-email]').href = button.parentElement.querySelector('.share-fallback').href;
+    native.hidden = !navigator.share || navigator.canShare?.(item) === false;
+    if (!native.hidden && matchMedia('(pointer: coarse)').matches) systemShare(button);
+    else dialog.showModal();
 });
 
-native.addEventListener('click', systemShare);
+native.addEventListener('click', () => systemShare(native));
+url.addEventListener('focus', () => url.select());
 url.addEventListener('click', () => url.select());
 dialog.addEventListener('click', event => {
     if (event.target !== dialog) return;
@@ -45,14 +59,21 @@ dialog.addEventListener('click', event => {
     if (event.clientX < rect.left || event.clientX > rect.right ||
         event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
 });
-dialog.querySelector('[data-copy]').addEventListener('click', async () => {
+copy.addEventListener('click', async () => {
+    const data = item;
     try {
-        await navigator.clipboard.writeText(url.value);
-        status.textContent = 'Link copied';
+        await navigator.clipboard.writeText(data.url);
+        if (item === data && dialog.open) status.textContent = 'Link copied';
     } catch {
+        if (item !== data || !dialog.open) return;
         url.focus();
         url.select();
-        status.textContent = 'Select Copy to copy the highlighted link.';
+        status.textContent = 'Link selected. Use your device’s Copy command.';
     }
 });
-document.documentElement.classList.add('can-share');
+
+// Until the browser can open a modal, leave the email link in place.
+if (dialog.showModal) {
+    dialog.hidden = false;
+    document.documentElement.classList.add('can-share');
+}

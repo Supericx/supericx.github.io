@@ -1,22 +1,28 @@
 ---
 layout: default
 format: home
+description: Lei Zhang writes about software, AI, and how people work, and builds Affice Draw, a notebook for handwriting and Markdown.
 ---
 {%- comment -%}
 The front page: the current project, then the latest three posts and the
 latest three notes, each with a link to all of them.
 {%- endcomment -%}
 {% assign current = site.data.projects.featured | first %}
+{%- if current %}
 <section class="home-section" aria-labelledby="home-project">
     <div class="section-head">
         <h2 id="home-project">Current project</h2>
         <a href="/projects/">all projects →</a>
     </div>
     <a class="project-preview" href="/projects/#{{ current.name | slugify }}">
-        <strong>{{ current.name }}</strong>
-        <span>{{ current.description }}</span>
+        {%- if current.sketch %}
+        <img class="project-sketch" src="{{ current.sketch | escape }}" alt="" width="184" height="126">
+        {%- endif %}
+        <strong>{{ current.name | escape }}</strong>
+        <span>{{ current.description | escape }}</span>
     </a>
 </section>
+{%- endif %}
 
 <section class="home-section" aria-labelledby="home-posts">
     <div class="section-head">
@@ -26,7 +32,7 @@ latest three notes, each with a link to all of them.
     {% include post-list.html posts=site.posts limit=3 %}
 </section>
 
-{%- assign notes = site.notes | sort: "date" | reverse %}
+{%- include published-notes.html %}
 {%- if notes.size > 0 %}
 <section class="home-section" aria-labelledby="home-notes">
     <div class="section-head">

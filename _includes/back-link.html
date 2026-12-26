@@ -1,1 +1,1 @@
-<a class="back-link" href="{{ include.url | default: '/' }}">← {{ include.label | default: 'home' }}</a>
+<a class="back-link" href="{{ include.url | default: '/' | escape }}">← {{ include.label | default: 'home' | escape }}</a>

@@ -1,0 +1,154 @@
+// The same variable face for the whole page, fetched with the first HTML.
+// With a slow connection keep the first layout for the duration of the read.
+@font-face {
+    font-family: Inconsolata;
+    src: url("/assets/fonts/inconsolata-latin.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: optional;
+}
+@font-face {
+    font-family: "Typewriter fallback";
+    src: local("Menlo-Regular"), local("Courier New"), local("DejaVu Sans Mono");
+    size-adjust: 83.1%;
+}
+
+// ===================
+// COLORS
+// ===================
+
+// The page is paper over a live scene, so text colors are fixed to the paper
+// rather than switching with the system color scheme. Colours used at several
+// strengths are kept as channels, for tint(ink, 0.22).
+:root {
+    --ink: 43 38 33;            // warm ink
+    --umber: 60 45 25;          // the paper's own shading
+    --shadow: 33 22 12;         // shadows the paper casts
+    --link: 28 65 131;          // blue-black ink
+    --smoke: 16 20 27;          // the glass over the scene
+
+    --color-fg: #{tint(ink)};
+    --color-muted: #6f6a62;     // start.js darkens it as the paper's light dims
+    --color-link: #{tint(link)};
+    --color-thread: #8e3928;    // red: years, the bookmark, a pressed link
+    --color-paper: #f6f1e7;
+    --color-paper-edge: #d9cdb9;
+    --color-leaf: #e4dccd;      // the second sheet underneath
+    // Rules and fills are translucent ink, so they take on the paper's light
+    // (fixed beiges vanish on the dim night paper).
+    --color-rule: #{tint(ink, 0.22)};
+    --color-leader: #{tint(ink, 0.32)};
+    --color-grey: #{tint(umber, 0.1)};
+    --ink-wash: #{tint(link, 0.075)};
+    --color-highlight: rgba(255, 214, 64, 0.55);
+    --color-code-bg: #272727;
+    --color-code-fg: #00ff00;
+}
+
+// ===================
+// BASE STYLES
+// ===================
+
+html {
+    // Keep content aligned when switching between short and long pages.
+    scrollbar-gutter: stable;
+}
+
+body {
+    color: var(--color-fg);
+    font-family: $font-mono;
+    font-size: 100%;
+    line-height: $line-height-base;
+}
+
+h1, h2 {
+    margin-bottom: $space-sm;
+    line-height: $line-height-heading;
+    letter-spacing: -0.02em;
+}
+
+strong, b { font-weight: 700; }
+em, i { font-style: italic; }
+p { margin-bottom: $space-md; }
+ul { list-style: none; }
+
+a {
+    color: var(--color-link);
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+}
+a:hover { text-decoration: underline; }
+a, button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: var(--ink-wash);
+    transition: color 140ms, background-color 140ms;
+}
+a:focus-visible, button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+    border-radius: 2px;
+}
+.paper a:active, .share-button:active {
+    color: var(--color-thread);
+    background-color: var(--ink-wash);
+}
+@media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+}
+
+// Author display rules (like .header li) would otherwise override [hidden].
+[hidden] { display: none !important; }
+
+::selection { background: var(--color-highlight); }
+
+// ===================
+// UTILITIES
+// ===================
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.skip-link {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    transform: translateY(-100%);
+    padding: $space-sm $space-md;
+    color: var(--color-paper);
+    background: var(--color-fg);
+}
+.skip-link:focus { transform: none; }
+
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -10px 0 12px;
+    font-size: 0.95rem;
+}
+
+.page-title {
+    margin-bottom: $space-sm;
+    font-size: clamp(1.65rem, 4vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+}
+
+// Links set in running monospace: as tall as a finger.
+.section-head a, .page-follow a, .note__footer a, .post-actions a, .project-card a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+.page-follow {
+    margin: $space-lg 0 0;
+    font-size: 0.94rem;
+}

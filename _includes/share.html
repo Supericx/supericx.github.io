@@ -1,11 +1,17 @@
 {%- assign share_name = include.item.title -%}
 {%- if include.item.collection == 'notes' -%}
-    {%- assign share_name = include.item.date | date: '%B %-d, %Y' | prepend: 'Note from ' -%}
+    {%- capture share_name -%}{{ site.title }}’s note from {{ include.item.date | date: '%B %-d, %Y' }}{%- endcapture -%}
+    {%- capture share_text -%}{% include note-summary.html note=include.item %}{%- endcapture -%}
+{%- else -%}
+    {%- assign share_text = include.item.excerpt | strip_html | normalize_whitespace | default: share_name -%}
 {%- endif -%}
-<button type="button" class="share-button"
+{%- assign share_url = include.item.url | absolute_url -%}
+<a class="share-fallback" aria-label="Email a link to {{ share_name | escape }}"
+    href="mailto:?subject={{ share_name | url_encode | replace: '+', '%20' }}&amp;body={{ share_url | url_encode }}">email</a>
+<button type="button" class="share-button" aria-haspopup="dialog"
     aria-label="Share {{ share_name | escape }}" title="Share {{ share_name | escape }}"
-    data-share-url="{{ include.item.url | absolute_url }}"
-    data-share-text="{{ include.item.excerpt | strip_html | strip_newlines | truncate: 200 | escape }}"
-    data-share-title="{% if include.item.collection == 'notes' %}A note by {{ site.name | escape }}{% else %}{{ share_name | escape }}{% endif %}">
+    data-share-url="{{ share_url | escape }}"
+    data-share-text="{{ share_text | truncate: 200 | escape_once }}"
+    data-share-title="{{ share_name | escape }}">
     share
 </button>

@@ -1,0 +1,41 @@
+// Let the printer supply the paper. Keep the site name with the text.
+@media print {
+    @page { margin: 18mm 20mm; }
+    html, html.zen { overflow: visible; }
+    html::before, .scene, .scene-panel, .zen-dock, .share-dialog,
+    .skip-link, .header nav, .scene-button, .glass::before,
+    .sheet::before, .sheet::after, .bookmark, .back-link,
+    .post-actions, .post-nav, .note__footer, .page-follow,
+    .section-head a, .journal__more { display: none !important; }
+
+    html.zen .header, html.zen .sheet {
+        visibility: visible;
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+    .wrapper, .sheet, .header__bar, .sheet .paper {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        aspect-ratio: auto;
+        color: var(--color-fg);
+        background: none;
+        border-radius: 0;
+        box-shadow: none;
+        text-shadow: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+    .header { display: block; border-bottom: 1px solid var(--color-rule); }
+    .header a { min-height: 0; }
+    .prose, .about__content { font-size: 12pt; line-height: 1.5; }
+    .prose.note__text { background: none; min-height: 0; }
+    .note__date { margin-inline: 0; padding-inline: 0; }
+    .prose pre { white-space: pre-wrap; overflow: visible; }
+    .prose code, .prose pre, .prose pre code { color: inherit; background: none; }
+    h1, h2, h3, .header, .section-head, .post__meta { break-after: avoid; }
+    .toc__entry, .journal__entry, .project-card, .prose section[lang],
+    figure, img { break-inside: avoid; }
+    p { orphans: 3; widows: 3; }
+}

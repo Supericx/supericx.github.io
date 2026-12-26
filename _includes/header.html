@@ -1,29 +1,26 @@
 <header class="header">
     <div class="header__bar glass">
         {%- if page.url == "/" %}
-        <h1 class="header__title"><a href="/" aria-current="page">{{ site.name }}</a></h1>
+        <h1 class="header__title"><a href="/" aria-current="page">{{ site.title | escape }}</a></h1>
         {%- else %}
-        <p class="header__title"><a href="/">{{ site.name }}</a></p>
+        <p class="header__title"><a href="/">{{ site.title | escape }}</a></p>
         {%- endif %}
-        {%- comment %} The phone menu's button names the current page (controls.js keeps it up to date). {% endcomment %}
-        {%- assign menu_label = "Menu" %}
-        {%- for item in site.data.navigation %}
-        {%- if item.url == page.url or item.section and item.section == page.layout %}{% assign menu_label = item.title | capitalize %}{% endif %}
-        {%- endfor %}
         <nav aria-label="Main navigation">
             <button class="menu-button" type="button" popovertarget="site-links" hidden>
-                <span>{{ menu_label }}</span>
+                <span>Menu</span>
                 <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="m3.5 6 4.5 4.5L12.5 6"/>
                 </svg>
             </button>
             <ul id="site-links" class="site-links">
                 {%- for item in site.data.navigation %}
-                <li><a href="{{ item.url }}"
+                {%- assign destination = item.url %}
+                {%- if item.contact %}{% assign destination = site.email | prepend: 'mailto:' %}{% endif %}
+                <li><a href="{{ destination | escape }}"
                     {%- if item.url == page.url %} aria-current="page"
                     {%- elsif item.section and item.section == page.layout %} aria-current="true"
-                    {%- endif %}>{{ item.title | capitalize }}
-                    {%- if item.url contains 'mailto:' %}
+                    {%- endif %}>{{ item.title | capitalize | escape }}
+                    {%- if item.contact %}
                     <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M3.5 12.5 12 4M4.5 4H12v7.5"/>
                     </svg>
@@ -40,3 +37,6 @@
         </svg>
     </button>
 </header>
+<script>
+    {% include menu.js %}
+</script>

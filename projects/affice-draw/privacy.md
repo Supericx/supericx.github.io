@@ -10,33 +10,33 @@ permalink: /projects/affice-draw/privacy/
 
 Lei Zhang develops Affice Draw. You can write and draw without an Affice Draw account. The app has no advertising, analytics SDKs, or developer-operated server for your notes. The developer does not sell your data or use it to track you across apps or websites.
 
-### Notes on your device
+## Notes on your device
 
 The app saves handwriting, Markdown text, titles, folders, note links, and imported content in your local library. A supported Notability import can include a copy of the original file. The app keeps recovery copies to help restore an interrupted save. If you export a note, you choose where the exported copy goes.
 
-### iCloud sync
+## iCloud sync
 
 In versions with iCloud support, sync is initially on and can be switched off in **Settings → iCloud**. When sync is active and you are signed in to iCloud, the app sends note snapshots and their metadata, including imported originals and trash status, to your private Apple CloudKit database. The app uses an account-specific identifier to avoid mixing libraries across Apple Accounts. A connected blog’s repository name and branch also sync through iCloud. The developer cannot browse your private note library. [Apple Privacy Policy](https://www.apple.com/legal/privacy/)
 
-### GitHub publishing
+## GitHub publishing
 
 If you connect a GitHub blog, the app contacts GitHub to read the repository and download posts. When you confirm publication, it sends the selected post’s title, text, file path, and metadata, including a note identifier, to that repository. Content sent to a public repository may be read by anyone. A repository token, if supplied, is sent to GitHub to authorize requests. It is stored in the device’s Keychain or, on Mac builds without Keychain support, in memory until you quit. The token is excluded from iCloud sync. [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
 
-### Retention and deletion
+## Retention and deletion
 
 - Notes moved to **Trash** remain recoverable. To clear the entire local library, export anything you want to keep, turn off sync, and remove the app and its data from the device. Exported files and system backups are separate copies.
 - Turning off sync stops future transfers on that device. To remove existing cloud data, turn off sync on your other devices and use your Apple Account’s iCloud storage controls for Affice Draw, where available.
 - **Settings → GitHub Blog → Disconnect blog** removes the connection and its saved token on that device. You can also revoke the token on GitHub. Downloaded posts stay in your library. To take down a published post, remove it from the repository and its published site. Earlier commits may still contain it.
 
-### Support and this website
+## Support and this website
 
-If you email support, Lei Zhang receives your email address, message, and any attachments through Gmail. These are used to answer and follow up on your request and kept as long as needed for that purpose. To ask a privacy question or request deletion of support correspondence, email [supericzl@gmail.com](mailto:supericzl@gmail.com?subject=Affice%20Draw%20Privacy).
+If you email support, Lei Zhang receives your email address, message, and any attachments through Gmail. These are used to answer and follow up on your request and kept as long as needed for that purpose. To ask a privacy question or request deletion of support correspondence, email [{{ site.email }}](mailto:{{ site.email }}?subject=Affice%20Draw%20Privacy).
 
-These web pages use GitHub Pages for hosting and Google Fonts for typography. Opening a page sends ordinary web requests, including your IP address, to those providers. GitHub logs visitor IP addresses for security. [GitHub Pages data collection](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection) · [Google Fonts privacy](https://developers.google.com/fonts/faq/privacy)
+GitHub Pages hosts this website and its web font. When you open a page, GitHub receives your IP address and logs it for security. [GitHub Pages data collection](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)
 
 <section id="zh" lang="zh-Hans" markdown="1">
 
-### Affice Draw 隐私政策
+## Affice Draw 隐私政策
 
 生效日期为 2026 年 11 月 30 日。Affice Draw 由 Lei Zhang 开发。你可以直接手写或打字，无需注册 App 账户。App 没有广告、第三方行为分析 SDK 或开发者运营的笔记服务器。开发者不会出售你的数据，也不会用它跨 App 或网站追踪你。
 
@@ -50,6 +50,8 @@ These web pages use GitHub Pages for hosting and Google Fonts for typography. Op
 
 在 **Settings → GitHub Blog → Disconnect blog** 中断开连接会移除本机保存的连接和令牌，已下载的文章仍在本地。你也可以在 GitHub 撤销令牌。如需撤下已发布文章，请从仓库及发布的网站中移除；较早的 Git 提交仍可能保留副本。
 
-**技术支持与本网站。** 如果你发邮件联系支持，Lei Zhang 会通过 Gmail 收到你的邮箱地址、正文和附件，用于回复和跟进，并在处理请求所需的期间保留。隐私问题或删除支持邮件的请求，请发至 [supericzl@gmail.com](mailto:supericzl@gmail.com?subject=Affice%20Draw%20Privacy)。本网站使用 GitHub Pages 托管，并从 Google Fonts 加载字体。访问网页时，这些服务会收到包含 IP 地址的常规网络请求。GitHub 会出于安全目的记录访客 IP 地址。
+**技术支持与本网站。** 如果你发邮件联系支持，Lei Zhang 会通过 Gmail 收到你的邮箱地址、正文和附件，用于回复和跟进，并在处理请求所需的期间保留。隐私问题或删除支持邮件的请求，请发至 [{{ site.email }}](mailto:{{ site.email }}?subject=Affice%20Draw%20Privacy)。
+
+本网站的网页和字体均由 GitHub Pages 托管。访问网页时，GitHub 会收到你的 IP 地址，并出于安全目的加以记录。[GitHub Pages 数据收集说明](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)
 
 </section>

@@ -1,0 +1,57 @@
+// Until the WebGL canvas is ready, show the most recent frame, its colours
+// while it decodes, or a sky that matches the chosen light. A fixed layer
+// keeps the horizon in place on mobile browsers without fixed backgrounds.
+:root {
+    --shore: linear-gradient(#4270a7, #c1d2df 45%, #7198b6 46%, #77a4ad 63%, #c7b4a3 84%, #b49b85);
+}
+:root[data-scene="dawn"] {
+    --shore: linear-gradient(#373254, #b88690 45%, #6e6074 46%, #483643 100%);
+}
+:root[data-scene="golden"] {
+    --shore: linear-gradient(160deg, #505985, #edc797 44%, #9a8178 53%, #694337);
+}
+:root[data-scene="dusk"] {
+    --shore: linear-gradient(#25213b, #c77f70 45%, #69505e 46%, #452529 100%);
+}
+:root[data-scene="night"] {
+    --shore: linear-gradient(#0b1020, #172741 45%, #0c1a2f 46%, #060b11);
+}
+
+html::before, .scene {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+html::before {
+    content: "";
+    z-index: -2;
+    background:
+        var(--still, none) var(--view-x, 50%) 38% / cover no-repeat,
+        var(--still-bands, var(--shore));
+}
+
+// Only the matching frame is fetched, only without hardware WebGL.
+// Keep the sun or moon in view when the frame is cropped for portrait.
+@each $scene in dawn, day, golden, dusk, night {
+    @each $weather in clear, cloudy, rain, fog {
+        html.static-beach[data-scene="#{$scene}"][data-weather="#{$weather}"] {
+            --still: #{url("/assets/img/beach/#{$scene}-#{$weather}.webp")};
+        }
+    }
+}
+html.static-beach { --view-x: 16%; }
+html.static-beach[data-scene="golden"] { --view-x: 90%; }
+html.static-beach[data-scene="night"] { --view-x: 10%; }
+@media (scripting: none) {
+    html { --still: #{url("/assets/img/beach/day-clear.webp")}; }
+}
+
+.scene.is-compiling { opacity: 0; }
+.scene.is-arriving { animation: scene-in 0.6s ease both; }
+@keyframes scene-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}

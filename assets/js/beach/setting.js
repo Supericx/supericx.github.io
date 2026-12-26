@@ -1,69 +1,64 @@
----
-# Jekyll stamps the build into the imports below, so a browser never
-# mixes modules from two versions of the site.
----
-/*
- * Something about the beach the visitor can pick: the scene or the weather.
- * The choice is remembered (localStorage, beach-<name>), ?<name>= in the
- * address overrides it, and a new one fades in like the light changing.
- */
-import { smoothstep } from './util.js?v={{ site.time | date: "%s" }}';
-import { blend } from './light.js?v={{ site.time | date: "%s" }}';
+import { local } from '../storage.js';
+import { smoothstep } from './math.js';
+import { blend } from './light.js';
 
 const FADE_MS = 2500;
 
-// find gives the scene or weather a choice stands for; 'auto', the first
-// choice, stands for different ones over time.
+// A URL can preview a scene without changing the visitor's preference. Keep
+// that preference in memory too, in case the browser refuses storage writes.
 export function createSetting(name, choices, find) {
     const key = 'beach-' + name;
-    let choice = remembered();
+    const saved = local.get(key);
+    let preference = choices.includes(saved) ? saved : 'auto';
+    let choice = fromURL(new URLSearchParams(location.search));
     let shown = null;
-    let fade = null;                     // { from, start } while it is changing
+    let fade = null;
 
-    function remembered() {
-        const requested = new URLSearchParams(location.search).get(name);
-        if (requested !== 'auto' && choices.includes(requested)) return requested;
-        try {
-            const saved = localStorage.getItem(key);
-            if (choices.includes(saved)) return saved;
-        } catch { /* storage unavailable */ }
-        return 'auto';
+    function fromURL(params) {
+        const requested = params.get(name);
+        return choices.includes(requested) ? requested : preference;
     }
 
-    function remember() {
-        try {
-            localStorage.setItem(key, choice);
-        } catch { /* storage unavailable */ }
-        // The address would override the choice on reload.
+    function change(next, fadeIn) {
+        if (next === choice) return false;
+        choice = next;
+        fade = fadeIn ? { from: shown, start: performance.now() } : null;
+        document.dispatchEvent(new CustomEvent('beach:' + name, { detail: choice }));
+        return true;
+    }
+
+    function choose(next, fadeIn) {
+        if (!choices.includes(next)) return false;
+        // The static path cannot capture a replacement for a WebGL snapshot.
+        if (next !== preference) local.set('beach-still', null);
+        preference = next;
+        local.set(key, preference);
+        // A manual choice supersedes just this URL parameter, including on reload.
         const url = new URL(location.href);
-        if (!url.searchParams.has(name)) return;
-        url.searchParams.delete(name);
-        history.replaceState(history.state, '', url);
+        if (url.searchParams.has(name)) {
+            url.searchParams.delete(name);
+            history.replaceState(history.state, '', url);
+            // replaceState doesn't fire popstate. Keep relative links based
+            // on the edited address if the reader starts a history traversal.
+            document.dispatchEvent(new Event('paper:replace'));
+        }
+        return change(next, fadeIn);
+    }
+
+    function now() {
+        shown = find(choice);
+        if (!fade) return shown;
+        const elapsed = performance.now() - fade.start;
+        shown = blend(fade.from, shown, smoothstep(0, FADE_MS, elapsed));
+        if (elapsed >= FADE_MS) fade = null;
+        return shown;
     }
 
     return {
+        now, choose,
         choice: () => choice,
+        restore: params => change(fromURL(params), false),
         changing: () => fade !== null,
-        // As it is right now: part of the way there while it is changing.
-        now() {
-            shown = find(choice);
-            if (!fade) return shown;
-            const elapsed = performance.now() - fade.start;
-            shown = blend(fade.from, shown, smoothstep(0, FADE_MS, elapsed));
-            if (elapsed >= FADE_MS) fade = null;
-            return shown;
-        },
-        // Whether next is a new choice, and so has been taken up.
-        choose(next, fadeIn) {
-            if (next === choice || !choices.includes(next)) return false;
-            choice = next;
-            remember();
-            fade = fadeIn ? { from: shown, start: performance.now() } : null;
-            document.dispatchEvent(new CustomEvent('beach:' + name, { detail: choice }));
-            return true;
-        },
-        settle() {
-            fade = null;
-        }
+        settle() { fade = null; }
     };
 }

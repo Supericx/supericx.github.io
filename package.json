@@ -1,13 +1,28 @@
 {
+  "name": "supericx.github.io",
   "private": true,
-  "description": "Lint and browser tests for the site. Serve it locally first (see CLAUDE.md), then npm test.",
+  "type": "module",
+  "description": "Development tools and tests for Lei Zhang’s Jekyll site.",
+  "engines": {
+    "node": "^22.18.0 || >=24"
+  },
   "scripts": {
-    "test": "eslint . && node --test _tests/*.cjs"
+    "test": "npm run lint && npm run test:unit && npm run test:build && npm run test:browser",
+    "lint": "eslint .",
+    "test:unit": "node --test _tests/unit/*.test.js",
+    "test:build": "node --test _tests/build/*.test.js",
+    "test:browser": "playwright test --project=chrome",
+    "test:webkit": "playwright test --project=webkit",
+    "build:three": "node _tools/build-three.js",
+    "render:beach": "node _tools/render-beach.js"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.0",
-    "eslint": "^9.39.0",
-    "globals": "^16.5.0",
-    "playwright": "^1.50.0"
+    "@eslint/js": "^10.0.0",
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "playwright": "^1.50.0",
+    "three": "0.187.0"
   }
 }

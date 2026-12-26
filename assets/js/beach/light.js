@@ -1,23 +1,13 @@
----
-# Jekyll stamps the build into the import below.
----
-/*
- * The light and the weather: the five scenes of the day, how the visitor's
- * local time blends between them, the day's weather and what it does to the
- * light, and the colours this lends the paper (--paper-light,
- * --color-muted, --paper-shadow-x and --sun-x). Plain functions of a scene,
- * no drawing; main.js applies them.
- */
-import { lerp, lerp3, luma } from './util.js?v={{ site.time | date: "%s" }}';
+import { lerp, lerp3, luma } from './math.js';
 
 // Lighting presets. Colours are linear RGB; sun elevation and azimuth are in
 // degrees (azimuth 0 is straight out to sea).
 const SCENES = {
-    night:  { el: 12, az: -22, sun: [0.11, 0.13, 0.18], zenith: [0.004, 0.008, 0.022], horizon: [0.033, 0.057, 0.105], stars: 1 },
     dawn:   { el: -3, az: -25, sun: [0.45, 0.25, 0.28], zenith: [0.03, 0.05, 0.16], horizon: [0.55, 0.32, 0.32], stars: 0.2 },
     day:    { el: 50, az: -35, sun: [1.6, 1.5, 1.35], zenith: [0.05, 0.2, 0.62], horizon: [0.45, 0.62, 0.85], stars: 0 },
     golden: { el: 6, az: 22, sun: [2.2, 1.2, 0.5], zenith: [0.05, 0.14, 0.42], horizon: [0.95, 0.55, 0.25], stars: 0 },
-    dusk:   { el: -4, az: 10, sun: [0.5, 0.22, 0.2], zenith: [0.025, 0.035, 0.12], horizon: [0.6, 0.25, 0.2], stars: 0.25 }
+    dusk:   { el: -4, az: 10, sun: [0.5, 0.22, 0.2], zenith: [0.025, 0.035, 0.12], horizon: [0.6, 0.25, 0.2], stars: 0.25 },
+    night:  { el: 12, az: -22, sun: [0.11, 0.13, 0.18], zenith: [0.004, 0.008, 0.022], horizon: [0.033, 0.057, 0.105], stars: 1 }
 };
 
 // Local hour -> scene, blended linearly between neighbouring keyframes.
@@ -35,22 +25,42 @@ const WEATHERS = {
     fog:    { cloud: 0.5, rain: 0, fog: 1, wind: 0.1, overcast: 0.5 }
 };
 
-export const CHOICES = ['auto', 'dawn', 'day', 'golden', 'dusk', 'night'];
-export const WEATHER_CHOICES = ['auto', 'clear', 'cloudy', 'rain', 'fog'];
+export const CHOICES = ['auto', ...Object.keys(SCENES)];
+export const WEATHER_CHOICES = ['auto', ...Object.keys(WEATHERS)];
 
 // Part of the way from one scene, or one weather, to another.
 export function blend(a, b, k) {
+    // Keep exact presets at the ends of a fade. Their identity also lets
+    // the renderer skip redundant updates while a scene is paused.
+    if (k <= 0) return a;
+    if (k >= 1) return b;
     return Object.fromEntries(Object.keys(b).map(key =>
         [key, (Array.isArray(b[key]) ? lerp3 : lerp)(a[key], b[key], k)]));
 }
 
-// The scene or the weather a choice stands for right now.
-export function sceneFor(choice) {
-    const now = new Date();
-    return SCENES[choice] || sceneForHour(now.getHours() + now.getMinutes() / 60);
+function localHour(now = new Date()) {
+    return now.getHours() + now.getMinutes() / 60;
 }
-export function weatherFor(choice) {
-    return WEATHERS[choice] || WEATHERS[weatherOfTheDay()];
+
+// The static beach uses the nearest keyframe. The paper and the live beach
+// blend continuously between the same two times.
+export function sceneName(choice, now) {
+    if (choice !== 'auto') return choice;
+    const hour = localHour(now);
+    return TIMELINE.reduce((best, frame) =>
+        Math.abs(hour - best[0]) < Math.abs(hour - frame[0]) ? best : frame)[1];
+}
+
+export function weatherName(choice, now) {
+    return choice === 'auto' ? weatherOfTheDay(now) : choice;
+}
+
+// The scene or the weather a choice stands for right now.
+export function sceneFor(choice, now) {
+    return SCENES[choice] || sceneForHour(localHour(now));
+}
+export function weatherFor(choice, now) {
+    return WEATHERS[weatherName(choice, now)];
 }
 
 function sceneForHour(hour) {
@@ -58,6 +68,7 @@ function sceneForHour(hour) {
         const start = TIMELINE[i - 1];
         const end = TIMELINE[i];
         if (hour <= end[0]) {
+            if (start[1] === end[1]) return SCENES[start[1]];
             return blend(SCENES[start[1]], SCENES[end[1]], (hour - start[0]) / (end[0] - start[0]));
         }
     }
@@ -65,8 +76,7 @@ function sceneForHour(hour) {
 }
 
 // 'auto' gives each day its own weather, mostly fair.
-function weatherOfTheDay() {
-    const date = new Date();
+function weatherOfTheDay(date = new Date()) {
     const seed = date.getFullYear() * 372 + date.getMonth() * 31 + date.getDate();
     const r = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
     return r < 0.55 ? 'clear' : r < 0.78 ? 'cloudy' : r < 0.9 ? 'fog' : 'rain';
@@ -101,53 +111,3 @@ export function sunDirection(scene) {
     const az = scene.az * Math.PI / 180;
     return [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
 }
-
-// The light falling on the paper: warm at golden hour, cool and dim at
-// night. The stylesheet multiplies the paper by this colour.
-export function paperLight(scene) {
-    const sunUp = Math.max(0, Math.sin(scene.el * Math.PI / 180));
-    const light = [0, 1, 2].map(i => scene.sun[i] * sunUp + scene.horizon[i] * 0.6 + scene.zenith[i] * 0.4);
-    const peak = Math.max(light[0], light[1], light[2]);
-    const brightness = 0.88 + 0.12 * Math.min(1, luma(light));
-    const rgb = light.map(channel => Math.round(255 * brightness * lerp(1, channel / peak, 0.1)));
-    return 'rgb(' + rgb.join(' ') + ')';
-}
-
-// Grey ink for dates and summaries, darkened as the paper's light dims so
-// it keeps at least 4.5:1 contrast (aiming at 5:1, allowing for the grain).
-export function mutedInk(scene) {
-    const paper = [246, 241, 231];
-    const light = paperLight(scene).match(/[\d.]+/g).map(Number);
-    function luminance(rgb) {
-        const c = rgb.map(v => {
-            v /= 255;
-            return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-        });
-        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    }
-    const lit = luminance(paper.map((v, i) => v * light[i] / 255 * 0.9));
-    const grey = [111, 106, 98];
-    const ink = [43, 38, 33];
-    for (let k = 0; k <= 1; k += 0.05) {
-        const rgb = grey.map((v, i) => Math.round(lerp(v, ink[i], k)));
-        if ((lit + 0.05) / (luminance(rgb) + 0.05) >= 5) return 'rgb(' + rgb.join(' ') + ')';
-    }
-    return 'rgb(' + ink.join(' ') + ')';
-}
-
-// Horizontal shadow offset for the paper: away from the sun or moon, and
-// longer when it is low.
-export function paperShadowX(scene) {
-    const az = scene.az * Math.PI / 180;
-    const el = Math.max(scene.el, 5) * Math.PI / 180;
-    return Math.round(-Math.sin(az) * Math.cos(el) / Math.sin(el + 0.35) * 10);
-}
-
-// Which side of the view the sun or moon is on: -1 left to 1 right. The
-// header's glass catches the light on that side.
-export function sunSide(scene) {
-    return Math.max(-1, Math.min(1, Math.sin(scene.az * Math.PI / 180) * 2.5));
-}
-
-// True after the first page of a visit, so later pages show the scene at
-// once instead of fading it in again. Storage may be unavailable.

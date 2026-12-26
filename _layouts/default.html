@@ -7,43 +7,7 @@
     {%- assign build = site.time | date: '%s' %}
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    {%- assign page_title = page.title | default: site.name | escape %}
-    {%- if page.collection == "notes" %}
-    {%- assign page_title = page.excerpt | strip_html | strip_newlines | truncate: 60 | escape %}
-    {%- endif %}
-    {%- assign page_description = page.description | default: page.excerpt | default: site.description | strip_html | strip_newlines | truncate: 160 | escape %}
-
-    <title>{% if page.title %}{{ page_title }} | {{ site.name }}{% else %}{{ page_title }}{% endif %}</title>
-    <meta name="description" content="{{ page_description }}">
-
-    <!-- Canonical URL -->
-    <link rel="canonical" href="{{ page.url | absolute_url }}">
-
-    <!-- Link previews: a page's own image, or the beach-and-card picture -->
-    {%- assign share_image = page.image | default: "/assets/img/share.jpg" | absolute_url %}
-
-    <!-- Open Graph -->
-    <meta property="og:title" content="{{ page_title }}">
-    <meta property="og:description" content="{{ page_description }}">
-    <meta property="og:url" content="{{ page.url | absolute_url }}">
-    <meta property="og:site_name" content="{{ site.name }}">
-    <meta property="og:type" content="{% if page.layout == 'post' or page.layout == 'note' %}article{% else %}website{% endif %}">
-    <meta property="og:image" content="{{ share_image }}">
-    {%- unless page.image %}
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="{{ site.name }}, essays and notes, on an index card at the beach">
-    {%- endunless %}
-
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="{{ page_title }}">
-    <meta name="twitter:description" content="{{ page_description }}">
-    <meta name="twitter:image" content="{{ share_image }}">
-
-    <!-- Feeds -->
-    <link rel="alternate" type="application/atom+xml" title="{{ site.name }}: posts" href="{{ '/feed.xml' | absolute_url }}">
-    <link rel="alternate" type="application/atom+xml" title="{{ site.name }}: notes" href="{{ '/notes/feed.xml' | absolute_url }}">
+    {% include metadata.html %}
 
     <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/assets/img/favicon.png" type="image/png">
@@ -51,52 +15,24 @@
     <link rel="preload" href="/assets/fonts/inconsolata-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/assets/css/main.css?v={{ build }}">
 
-    <!-- The beach background's modules find three.js here (assets/js/beach/). -->
-    <script type="importmap">
-        { "imports": { "three": "/assets/js/vendor/three.min.js?v={{ build }}" } }
-    </script>
-    <!-- Fetch every module at once, rather than each only after the one
-         importing it has arrived. -->
-    <link rel="modulepreload" href="/assets/js/vendor/three.min.js?v={{ build }}">
-    <link rel="modulepreload" href="/assets/js/reading.js?v={{ build }}">
-    {%- assign beach = site.pages | where_exp: "file", "file.path contains 'assets/js/beach/'" %}
-    {%- for module in beach %}
-    <link rel="modulepreload" href="{{ module.url }}?v={{ build }}">
-    {%- endfor %}
-
-    <!-- The one classic script, since it must run before the first paint.
-         Until the beach draws, show the last frame it kept and the light it
-         cast on the page (still.js) if they are recent, or else a night sky if
-         it is dark: in the scene the visitor picked, or outside. -->
+    {% include modules.html %}
     <script>
-        try {
-            const root = document.documentElement;
-            const still = JSON.parse(localStorage.getItem('beach-still'));
-            if (still && Date.now() - still.at < 60 * 60 * 1000) {
-                root.style.setProperty('--still', 'url(' + still.image + ')');
-                if (still.bands) root.style.setProperty('--still-bands', still.bands);
-                for (const [name, value] of Object.entries(still.light || {})) root.style.setProperty(name, value);
-            } else {
-                const scene = new URLSearchParams(location.search).get('scene') || localStorage.getItem('beach-scene') || 'auto';
-                const hour = new Date().getHours();
-                if (scene === 'auto' ? hour < 6 || hour >= 20 : scene === 'night') root.classList.add('after-dark');
-            }
-        } catch { /* storage unavailable */ }
+        {% include first-paint.js %}
     </script>
 </head>
 
 <body id="top">
-    <a href="#main-content" class="skip-link">Skip to main content</a>
     <canvas class="scene" aria-hidden="true"></canvas>
 
     <div class="wrapper">
+        <a href="#main-content" class="skip-link">Skip to main content</a>
         {% include header.html %}
 
         <div class="sheet sheet--{{ page.format | default: page.layout }}">
             {% if page.layout == 'post' %}
-            <div class="bookmark" hidden>
+            <nav class="bookmark" aria-label="Reading progress" hidden>
                 <a href="#top" aria-label="Back to top"><span aria-hidden="true"></span></a>
-            </div>
+            </nav>
             {% endif %}
             <main id="main-content" class="paper" tabindex="-1">
                 {{ content }}
@@ -107,13 +43,9 @@
     {% include scene-controls.html %}
     {% include share-dialog.html %}
 
-    <!-- Modules run in this order once the page is parsed: controls.js uses
-         the Beach and SurfSound objects the two before it set up. -->
+    <script type="module" src="/assets/js/controls.js?v={{ build }}"></script>
     <script type="module" src="/assets/js/pages.js?v={{ build }}"></script>
     <script type="module" src="/assets/js/share.js?v={{ build }}"></script>
-    <script type="module" src="/assets/js/beach/main.js?v={{ build }}"></script>
-    <script type="module" src="/assets/js/surf-sound.js?v={{ build }}"></script>
-    <script type="module" src="/assets/js/controls.js?v={{ build }}"></script>
 </body>
 
 </html>
