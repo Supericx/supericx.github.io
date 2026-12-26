@@ -154,11 +154,6 @@ function start(canvas) {
             document.addEventListener('visibilitychange', loadRenderer, { once: true });
             return;
         }
-        // The pause button is in a popover. Without it, keep the beach still.
-        if (navigator.connection?.saveData || !('showPopover' in HTMLElement.prototype)) {
-            display(false);
-            return;
-        }
         canvas.classList.add('is-compiling');
         let context;
         try {
@@ -177,7 +172,14 @@ function start(canvas) {
             console.warn('Using a static beach:', error.message);
         }
     }
-    requestAnimationFrame(loadRenderer);
+
+    // The pause button lives in a popover. If we already know the beach
+    // must stay still, show the image even when animation frames are suspended.
+    if (navigator.connection?.saveData || !('showPopover' in HTMLElement.prototype)) {
+        display(false);
+    } else {
+        requestAnimationFrame(loadRenderer);
+    }
     return controls;
 }
 
