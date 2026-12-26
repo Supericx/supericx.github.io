@@ -81,19 +81,27 @@ a:hover { text-decoration: underline; }
 a, button {
     touch-action: manipulation;
     -webkit-tap-highlight-color: var(--ink-wash);
-    transition: color 140ms, background-color 140ms;
 }
 a:focus-visible, button:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 3px;
-    border-radius: 2px;
 }
+a:focus-visible { border-radius: 2px; }
 .paper a:active, .share-button:active {
     color: var(--color-thread);
     background-color: var(--ink-wash);
 }
 @media (prefers-reduced-motion: no-preference) {
     html { scroll-behavior: smooth; }
+    a { transition: color 140ms, background-color 140ms; }
+    button, .share-actions a {
+        transition: background-color 140ms, color 140ms, box-shadow 140ms, translate 110ms;
+    }
+    // The popovers are anchored to the bounds of their triggers.
+    button:not([popovertarget]):active, .share-actions a:active {
+        translate: 0 1px;
+        transition-duration: 45ms;
+    }
 }
 
 // Author display rules (like .header li) would otherwise override [hidden].

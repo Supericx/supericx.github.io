@@ -80,8 +80,10 @@ function connectBeach(beach) {
     connectPresets('scene', beach.scene(), beach.setScene);
     connectPresets('weather', beach.weather(), beach.setWeather);
     function showPause() {
+        const paused = beach.paused();
         each('[data-pause]', button => {
-            button.textContent = beach.paused() ? 'Play waves' : 'Pause waves';
+            button.toggleAttribute('data-paused', paused);
+            button.textContent = paused ? 'Play waves' : 'Pause waves';
         });
     }
     each('[data-pause]', button => button.addEventListener('click', () => beach.setPaused(!beach.paused())));

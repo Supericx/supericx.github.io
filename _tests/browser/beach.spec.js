@@ -121,9 +121,11 @@ test('the live renderer stops drawing when paused and recovers from context loss
     expect(await count(), 'a change of weather should redraw the still').toBeGreaterThan(0);
     const toggle = page.locator('#scene-panel [data-pause]');
     await expect(toggle).toHaveText('Play waves');
+    const playBounds = await toggle.boundingBox();
     await toggle.click();
     await page.waitForFunction(n => window.draws > n, await count());
     await expect(toggle).toHaveText('Pause waves');
+    expect(await toggle.boundingBox(), 'changing the label should keep the button in place').toEqual(playBounds);
     await page.locator('#scene-panel [data-scene="night"]').click();
     await toggle.click();
     await expect(page.locator('.zen-dock [data-pause]')).toHaveText('Play waves');

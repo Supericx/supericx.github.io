@@ -1,0 +1,177 @@
+// A recessed selector for each group, with one ivory key.
+// Keep the same selected state in the compact Zen dock.
+.scene-panel {
+    width: 24rem;
+    padding: 15px 12px 12px;
+}
+.scene-panel__label {
+    margin: 0 5px 7px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: $line-height-tight;
+    color: #dddfe4;
+}
+.scene-options + .scene-panel__label { margin-top: $space-md; }
+.scene-options {
+    container-type: inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    box-sizing: border-box;
+    max-width: 100%;
+    gap: 2px;
+    padding: 4px;
+    border-radius: $radius-control + 4px;
+    font-size: 0.875rem;
+    line-height: $line-height-tight;
+    background-color: rgba(2, 6, 12, 0.42);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.32), 0 1px rgba(255, 255, 255, 0.13);
+}
+.scene-options button {
+    flex: 1;
+    min-width: #{"min(100%, 3.5em)"};
+    max-width: 100%;
+    padding-inline: 3px;
+    overflow-wrap: anywhere;
+}
+.scene-panel .scene-options button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-block: 9px 7px;
+}
+.scene-options button[aria-pressed="true"] {
+    color: #272722;
+    font-weight: 700;
+    text-shadow: 0 1px rgba(255, 255, 255, 0.66);
+    background: linear-gradient(var(--light-angle), #fffcf5, #ece6d9);
+    box-shadow:
+        inset 0 1px white, inset 0 -1px rgba(66, 48, 21, 0.22),
+        0 1px 2px rgba(0, 0, 0, 0.54), 0 3px 7px rgba(0, 0, 0, 0.25);
+}
+.scene-options button[aria-pressed="true"]:active {
+    box-shadow: inset 0 2px 4px tint(shadow, 0.3);
+}
+
+// The time keys are small glass views of the horizon. The sky, sun and
+// reflection are CSS so opening the controls never downloads more scenes.
+.sky-sample {
+    --sky: #3877b9;
+    --horizon: #aedfff;
+    --sea: #256887;
+    --sun: #fffbd9;
+    --sun-left: 36%;
+    --sun-top: 30%;
+    display: block;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle 3.5px at var(--sun-left) var(--sun-top), var(--sun) 80%, transparent),
+        radial-gradient(ellipse 26% 10% at var(--sun-left) 72%, rgba(255, 247, 213, 0.72), transparent),
+        linear-gradient(var(--sky) 4%, var(--horizon) 59%, rgba(255, 255, 255, 0.36) 61%, transparent 100%),
+        var(--sea);
+    box-shadow:
+        0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.28),
+        inset 0 1px 1px rgba(255, 255, 255, 0.5), inset 0 -2px 3px rgba(0, 0, 0, 0.18);
+}
+button[data-scene="auto"] .sky-sample {
+    background: linear-gradient(105deg, #263353 0%, #111a30 49%, #fff5d9 51%, #f0bf78);
+}
+button[data-scene="dawn"] .sky-sample { --sky: #8b81b4; --horizon: #ffbfa5; --sea: #69587d; --sun-top: 54%; }
+button[data-scene="golden"] .sky-sample { --sky: #e68142; --horizon: #ffdb87; --sea: #9f6040; --sun-left: 66%; --sun-top: 44%; }
+button[data-scene="dusk"] .sky-sample { --sky: #473877; --horizon: #e48b78; --sea: #474168; --sun-left: 60%; --sun-top: 54%; }
+button[data-scene="night"] .sky-sample { --sky: #0f152b; --horizon: #405585; --sea: #172546; --sun: #e9f4ff; --sun-top: 36%; }
+
+// Wrap whole groups in the dock so the exit button stays with playback.
+.zen-dock .scene-options { width: 22rem; flex-grow: 1; }
+.zen-dock .scene-options + .scene-options { width: 18.5rem; }
+.scene-actions {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+    gap: $space-sm;
+}
+.scene-actions button { flex: 1 0 auto; max-width: 100%; }
+.scene-panel .scene-actions { margin-top: 14px; }
+.scene-panel .scene-actions button {
+    min-width: #{"min(100%, 7.75rem)"};
+    font-size: 0.9375rem;
+    line-height: $line-height-tight;
+}
+html:not(.has-beach) [data-pause] { display: none; }
+// Reserve the longer “Pause waves” label so playback never shifts its neighbours.
+.scene-actions [data-pause] {
+    display: inline-grid;
+    grid-template-columns: auto 11ch;
+}
+[data-pause]::before {
+    content: "";
+    width: 12px;
+    height: 13px;
+    background: linear-gradient(90deg, currentColor 32%, transparent 32% 68%, currentColor 68%);
+    border-radius: 1px;
+}
+[data-pause][data-paused]::before {
+    background: currentColor;
+    clip-path: polygon(9% 0, 100% 50%, 9% 100%);
+}
+
+.sound-switch {
+    flex: none;
+    width: 34px;
+    padding: 3px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    background: #1c2128;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.54), 0 1px rgba(255, 255, 255, 0.17);
+}
+.sound-switch::before {
+    content: "";
+    display: block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: linear-gradient(170deg, #fffdf8, #d8d5cb);
+    box-shadow: inset 0 1px white, 0 1px 3px rgba(0, 0, 0, 0.56);
+}
+[aria-pressed="true"] .sound-switch { background: #3c927e; }
+[aria-pressed="true"] .sound-switch::before { translate: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+    .sound-switch { transition: background-color 160ms; }
+    .sound-switch::before { transition: translate 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@media (forced-colors: active) {
+    .sky-sample { display: none; }
+    .sound-switch { outline: 1px solid ButtonText; }
+    .sound-switch::before, [data-pause]::before {
+        forced-color-adjust: none;
+        color: ButtonText;
+    }
+    .sound-switch::before { background: currentColor; }
+}
+
+// Balance short rows when text is enlarged, even on a wide viewport.
+@container (max-width: 19.25rem) {
+    button[data-scene] { flex-basis: 30%; }
+}
+@container (max-width: 15.9rem) {
+    button[data-weather] { flex-basis: 30%; }
+}
+@include below($bp-mobile) {
+    .zen-dock { font-size: 0.875rem; }
+    .zen-dock, .zen-dock .scene-actions { gap: 6px; }
+    .zen-dock .scene-actions { width: 100%; }
+    .zen-dock .scene-actions button { gap: 5px; padding-inline: 6px; }
+    .exit-detail { display: none; }
+}
+@include below($bp-small) {
+    .scene-panel .scene-actions button { padding-inline: 5px; }
+}
+@include below(360px) {
+    .zen-dock .scene-actions button { gap: 4px; padding-inline: 3px; }
+    .zen-dock [data-zen-exit] { min-width: 44px; }
+    .zen-dock [data-zen-exit] svg { display: none; }
+}
